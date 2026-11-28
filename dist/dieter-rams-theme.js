@@ -600,13 +600,13 @@ function n2(t2) {
 function r(r2) {
   return n2({ ...r2, state: true, attribute: false });
 }
-var __defProp$7 = Object.defineProperty;
+var __defProp$9 = Object.defineProperty;
 var __decorateClass$e = (decorators, target, key, kind) => {
   var result = void 0;
   for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
     if (decorator = decorators[i2])
       result = decorator(target, key, result) || result;
-  if (result) __defProp$7(target, key, result);
+  if (result) __defProp$9(target, key, result);
   return result;
 };
 class Piece extends i {
@@ -659,12 +659,13 @@ class Piece extends i {
     this.lastRows = rows;
     this.dispatchEvent(new CustomEvent("rams-rows", { detail: { rows }, bubbles: true, composed: true }));
   }
-  /** Convert a measured pixel height to whole grid rows, using the row and gap tokens. */
+  /** Convert a measured pixel height to grid rows in half-row steps (1, 1.5, 2...), using the row and gap tokens. */
   rowsFor(px) {
     const style = getComputedStyle(this);
     const row = parseFloat(style.getPropertyValue("--_row")) || 56;
     const gap = parseFloat(style.getPropertyValue("--_gap")) || 8;
-    return Math.max(1, Math.ceil((px + gap) / (row + gap)));
+    const half = (row - gap) / 2;
+    return Math.max(1, Math.ceil((px - 0.5 + gap) / (half + gap)) / 2);
   }
   /** Tells HA's Layout tab this card can be resized, and its smallest size. Defaults apply until the user sets a size. */
   getGridOptions() {
@@ -681,13 +682,13 @@ __decorateClass$e([
 __decorateClass$e([
   n2({ attribute: false })
 ], Piece.prototype, "config");
-var __defProp$6 = Object.defineProperty;
+var __defProp$8 = Object.defineProperty;
 var __decorateClass$d = (decorators, target, key, kind) => {
   var result = void 0;
   for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
     if (decorator = decorators[i2])
       result = decorator(target, key, result) || result;
-  if (result) __defProp$6(target, key, result);
+  if (result) __defProp$8(target, key, result);
   return result;
 };
 const JUDGED = /* @__PURE__ */ new Set(["selected_when", "alert_when"]);
@@ -847,6 +848,7 @@ const tokens = i$3`
     --_lcd-ink: var(--rams-lcd-ink, var(--_ink));
     --_lcd-muted: color-mix(in srgb, var(--_lcd-ink) 72%, transparent);
     /* the green backlit LCD, as the recessed field is at night: a dim grey-green, lighter at the top where the backlight is, dark ink */
+    /* the backlit LCD: grey-green; the theme adds pools of light along the top edge at night */
     --_backlit-bg: var(--rams-backlit-bg, linear-gradient(180deg, #98a090 0%, #8b9385 55%, #7d8578 100%));
     --_backlit-ink: var(--rams-backlit-ink, #12160f);
     /* the black display: a black field with yellow-green lights, like a vintage radio tuner */
@@ -898,7 +900,7 @@ const keyStyles = i$3`
   .led.on.orange { --_alert: var(--_orange); } .led.on.blue { --_alert: var(--_blue); } .led.on.green { --_alert: var(--_green); } .led.on.grey { --_alert: var(--_grey); }
   .led { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--_lens); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35); }
   .led.on { background: var(--_alert); box-shadow: 0 0 max(var(--_glow), 5px) 1px color-mix(in srgb, var(--_alert) 85%, transparent), inset 0 0 2px rgba(255, 255, 255, 0.6); }
-  .txt { flex: none; min-height: 13px; max-width: 100%; box-sizing: border-box; padding: 0 2px; font-size: 10px; line-height: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .txt { flex: none; min-height: 12px; max-width: 100%; box-sizing: border-box; padding: 0 2px; font-size: 10px; line-height: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* the key's room. In a card (.cell) its size is set from the fit, so the group stays compact; in the keypad it fills its grid cell. */
   .cell .keyarea { flex: none; min-height: 0; width: auto; position: relative; align-items: center; }
@@ -931,16 +933,17 @@ const keyStyles = i$3`
   /* text printed on the key sits on a pill-shaped dish */
   .key:has(.legend):not(.round)::before { height: calc(var(--u, 56px) * 0.7); width: calc(100% - 10px); aspect-ratio: auto; border-radius: 999px; }
   .key > * { position: relative; z-index: 1; }
-  .ico { --mdc-icon-size: 22px; flex: none; }
+  /* icons scale with the key: --u is the key's height (a wide key is three of them wide) */
+  .ico { --mdc-icon-size: max(20px, calc(var(--u, 78px) * 0.4)); flex: none; }
   .ico.tinted { color: var(--t); }
-  .key.round .ico { --mdc-icon-size: 18px; }
+  .key.round .ico { --mdc-icon-size: max(18px, calc(var(--u, 56px) * 0.45)); }
   .key:has(.legend) { flex-direction: column; gap: 2px; }
   .legend { max-width: 86%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.1; }
 
   /* wide: the same light cap as the other keys, as a pill three times as wide as high (ends rounded to half its height), like the transport keys of a cassette deck. No dish, no cut-out. It is down, toned and lit like any other key. */
   .key.wide { border-radius: 999px; }
   .key.wide::before { display: none; }
-  .key.wide .ico { --mdc-icon-size: 18px; }
+  .key.wide .ico { --mdc-icon-size: max(18px, calc(var(--u, 45px) * 0.55)); }
   .key.wide .legend { font-size: 10px; }
 
   /* a toned key: the whole key takes the colour */
@@ -991,6 +994,8 @@ const LABELS = {
   number: "Show the number",
   labels: "Show the end values",
   centre: "Zero in the centre",
+  setpoint: "Setpoint",
+  setpoint_value: "Fixed setpoint",
   start_angle: "Start angle",
   end_angle: "End angle"
 };
@@ -1008,7 +1013,8 @@ const HELPERS = {
   players: "Optional. Which player goes with which option. Left empty, an option is matched by its name: the option Kitchen finds the media player called Kitchen.",
   entities: "Optional, instead of the entity: several at once, for example all your speakers. The ruler shows the one that is playing; a touch sets the value on every one of them.",
   labels_position: "Above or below a horizontal lever, left or right of a vertical one. A side that does not fit is turned to the nearest that does.",
-  setpoint: "Optional. A second entity, for example the heating setpoint: a dark pointer outside the scale. A climate entity gives its target temperature.",
+  setpoint: "Optional. A second entity, for example the heating setpoint: a dark triangle pointing at the scale. A climate entity gives its target temperature.",
+  setpoint_value: "A fixed setpoint, used when no setpoint entity is set.",
   rules_entity: "Optional. Judge the rules below by another entity's state, for example a level sensor. The lists below then offer that entity's states.",
   selected_when: "Type a state if it is not listed.",
   alert_when: "Type a state if it is not listed.",
@@ -1135,14 +1141,98 @@ function pick(hass, domains, ok = () => true) {
 }
 const pickAll = (hass, domains, max, ok) => Object.values((hass == null ? void 0 : hass.states) ?? {}).filter((e2) => domains.includes(e2.entity_id.split(".")[0]) && e2.state !== "unavailable" && e2.state !== "unknown" && ((ok == null ? void 0 : ok(e2)) ?? true)).slice(0, max);
 const numeric = (e2) => e2.state.trim() !== "" && !Number.isNaN(Number(e2.state));
-var __defProp$5 = Object.defineProperty;
+const BAND = 12;
+const vertical = (s2) => s2 === "above" || s2 === "below";
+const sideways = (s2) => s2 === "left" || s2 === "right";
+function layoutCell(i2) {
+  const { width: W, height: H2, gap: G2, shape } = i2;
+  const frame = shape === "square" ? i2.frame ?? 3 : 0;
+  const text = i2.text === "inside" ? void 0 : i2.text;
+  const lamp = i2.lamp;
+  const TB = i2.textBand ?? 16;
+  const S2 = i2.space ?? 8;
+  const LB = 8 + S2;
+  const band = (side) => (text === side ? TB : 0) + (lamp === side ? LB : 0);
+  const vb = Math.max(band("above"), band("below"));
+  const bodyY = vb;
+  const bodyH = Math.max(0, H2 - 2 * vb);
+  const hb = sideways(lamp) && lamp !== text ? LB : 0;
+  let kpx = 0;
+  let kpw = W;
+  if (sideways(text) && shape === "fill") {
+    kpw = Math.max(0, W - Math.min(W * 0.4, (i2.textWidth ?? 0) + S2));
+    kpx = text === "left" ? W - kpw : 0;
+  } else if (sideways(text)) {
+    kpw = Math.min(W, bodyH + 2 * hb);
+    kpx = text === "left" ? W - kpw : 0;
+  }
+  const area = { x: kpx + hb, y: bodyY, w: Math.max(0, kpw - 2 * hb), h: bodyH };
+  let key;
+  let u2;
+  if (shape === "fill") {
+    const h2 = i2.objectHeight !== void 0 ? Math.min(area.h, i2.objectHeight) : area.h;
+    u2 = h2;
+    key = { x: area.x, y: area.y + (area.h - h2) / 2, w: area.w, h: h2 };
+  } else if (shape === "wide") {
+    u2 = Math.max(0, Math.min(area.h, area.w / 3));
+    key = { x: area.x + (area.w - 3 * u2) / 2, y: area.y + (area.h - u2) / 2, w: 3 * u2, h: u2 };
+  } else if (shape === "round") {
+    u2 = Math.max(0, Math.min(area.w, area.h) - 6);
+    key = { x: area.x + (area.w - u2) / 2, y: area.y + (area.h - u2) / 2, w: u2, h: u2 };
+  } else {
+    const l2 = hb === 0 && text !== "left" ? G2 / 2 : 0;
+    const r2 = hb === 0 && text !== "right" ? G2 / 2 : 0;
+    const t2 = vb === 0 ? G2 / 2 : 0;
+    const room = { x: area.x - l2, y: area.y - t2, w: area.w + l2 + r2, h: area.h + 2 * t2 };
+    u2 = Math.max(0, Math.min(room.w, room.h) - 2 * frame);
+    key = { x: room.x + (room.w - u2) / 2, y: room.y + (room.h - u2) / 2, w: u2, h: u2 };
+  }
+  let cut;
+  if (shape === "square") {
+    const l2 = hb === 0 && text !== "left" ? G2 / 2 : 0;
+    const r2 = hb === 0 && text !== "right" ? G2 / 2 : 0;
+    const t2 = vb === 0 ? G2 / 2 : 0;
+    const room = { x: area.x - l2, y: area.y - t2, w: area.w + l2 + r2, h: area.h + 2 * t2 };
+    const fillsW = key.w + 2 * frame >= room.w - 0.5;
+    const fillsH = key.h + 2 * frame >= room.h - 0.5;
+    const x2 = fillsW ? room.x : key.x - frame;
+    const w2 = fillsW ? room.w : key.w + 2 * frame;
+    const y3 = fillsH ? room.y : key.y - frame;
+    const h2 = fillsH ? room.h : key.h + 2 * frame;
+    cut = { x: x2, y: y3, w: w2, h: h2 };
+  }
+  const obj = { x: key.x - frame, y: key.y - frame, w: key.w + 2 * frame, h: key.h + 2 * frame };
+  const cx = obj.x + obj.w / 2;
+  const cy = obj.y + obj.h / 2;
+  const out = { key, u: u2, cut };
+  if (lamp) {
+    if (lamp === "above") out.lamp = { cx, cy: obj.y - S2 - 4 };
+    else if (lamp === "below") out.lamp = { cx, cy: obj.y + obj.h + S2 + 4 };
+    else if (lamp === text) out.lamp = { cx: lamp === "left" ? kpx - S2 - 4 : kpx + kpw + S2 + 4, cy };
+    else out.lamp = { cx: lamp === "left" ? area.x - S2 - 4 : area.x + area.w + S2 + 4, cy };
+  }
+  if (text) {
+    const lampHere = lamp === text ? LB : 0;
+    if (vertical(text)) {
+      const y3 = text === "above" ? obj.y - lampHere - TB : obj.y + obj.h + lampHere + (TB - BAND);
+      out.text = { x: 0, y: y3, w: W, h: BAND, align: "center" };
+    } else if (text === "left") {
+      out.text = { x: 0, y: cy - BAND / 2, w: Math.max(0, kpx - lampHere - S2), h: BAND, align: "right" };
+    } else {
+      const x2 = kpx + kpw + lampHere + S2;
+      out.text = { x: x2, y: cy - BAND / 2, w: Math.max(0, W - x2), h: BAND, align: "left" };
+    }
+  }
+  return out;
+}
+var __defProp$7 = Object.defineProperty;
 var __getOwnPropDesc$b = Object.getOwnPropertyDescriptor;
 var __decorateClass$c = (decorators, target, key, kind) => {
   var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$b(target, key) : target;
   for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
     if (decorator = decorators[i2])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$5(target, key, result);
+  if (kind && result) __defProp$7(target, key, result);
   return result;
 };
 const FRAME = 3;
@@ -1152,12 +1242,8 @@ let RamsButton = class extends Piece {
     this.hostFrame = false;
     this.minRows = true;
     this.press = new Press(this, () => this.config, () => this.step());
-    this.fit = { n: 1, m: 1, u: 0 };
   }
-  /**
-   * Measure the room left for the key (the card minus the LED and the name), so the key is a square or a whole
-   * number of squares whatever the grid gives it, and the key, LED and name stay one compact group.
-   */
+  /** Lay the key, lamp and text out by the framework rules whenever the cell changes size. */
   firstUpdated() {
     const cell = this.renderRoot.querySelector(".cell");
     if (!cell) return;
@@ -1168,20 +1254,34 @@ let RamsButton = class extends Piece {
     this.measure();
   }
   measure() {
-    var _a2;
-    const cell = this.renderRoot.querySelector(".cell");
-    if (!cell) return;
-    const grp = cell.querySelector(".grp");
-    const side = !!grp && (grp.classList.contains("left") || grp.classList.contains("right"));
-    const led = cell.querySelector(".led");
-    const txt = cell.querySelector(".txt");
-    const gap = 5;
-    const aw = cell.clientWidth - (side && txt ? txt.offsetWidth + gap : 0);
-    const ah = cell.clientHeight - (led ? led.offsetHeight + gap : 0) - (!side && txt ? txt.offsetHeight + gap : 0);
-    const w2 = Math.max(aw, 24), h2 = Math.max(ah, 24);
-    const sq = this.isSquare();
-    const f2 = ((_a2 = this.config) == null ? void 0 : _a2.shape) === "wide" ? { n: 3, m: 1, u: Math.max(0, Math.min(h2, w2 / 3)) } : { n: 1, m: 1, u: Math.max(0, Math.min(w2, sq ? h2 - 2 * FRAME : h2)) };
-    if (f2.n !== this.fit.n || f2.m !== this.fit.m || Math.abs(f2.u - this.fit.u) > 0.5) this.fit = f2;
+    const el = this.renderRoot.querySelector(".cell");
+    const c2 = this.config;
+    if (!el || !c2) return;
+    const gap = parseFloat(getComputedStyle(this).getPropertyValue("--_gap")) || 8;
+    const name = this.name();
+    const pos = c2.label_position ?? "below";
+    const next = layoutCell({
+      width: el.clientWidth,
+      height: el.clientHeight,
+      gap,
+      shape: c2.shape === "wide" || c2.shape === "round" ? c2.shape : "square",
+      text: !name.trim() ? void 0 : pos,
+      lamp: this.lampMode(c2) === "off" ? void 0 : c2.light_position ?? "above",
+      frame: FRAME,
+      textBand: parseFloat(getComputedStyle(this).getPropertyValue("--rams-text-band")) || void 0,
+      space: parseFloat(getComputedStyle(this).getPropertyValue("--rams-lamp-space")) || void 0
+    });
+    if (JSON.stringify(next) !== JSON.stringify(this.cell)) this.cell = next;
+  }
+  name() {
+    var _a2, _b;
+    const c2 = this.config;
+    return (c2 == null ? void 0 : c2.name) ?? String(((_b = (_a2 = this.hass) == null ? void 0 : _a2.states[(c2 == null ? void 0 : c2.entity) ?? ""]) == null ? void 0 : _b.attributes.friendly_name) ?? "");
+  }
+  /** Whether the lamp exists at all (off) or is dark or lit. */
+  lampMode(c2) {
+    const mode = c2.light ?? "auto";
+    return mode === "none" || mode === "auto" && !canWarn(this.hass, c2.entity, c2) ? "off" : "on";
   }
   disconnectedCallback() {
     var _a2;
@@ -1211,7 +1311,8 @@ let RamsButton = class extends Piece {
             dropdown("shape", [["square", "Square"], ["wide", "Wide"], ["round", "Round"]]),
             dropdown("tone", TONES),
             dropdown("icon_tone", TONES),
-            dropdown("light", [["auto", "Automatic: lamp only with warning states"], ["none", "None"], ["alert", "Lit on a warning"], ["on", "Lit while on or selected"], ["both", "Lit while on, or on a warning"]], { label: "Lamp above the key" })
+            dropdown("light", [["auto", "Automatic: lamp only with warning states"], ["none", "None"], ["alert", "Lit on a warning"], ["on", "Lit while on or selected"], ["both", "Lit while on, or on a warning"]], { label: "Lamp" }),
+            dropdown("light_position", [["above", "Above"], ["below", "Below"], ["left", "Left"], ["right", "Right"]], { label: "Lamp position", helper: "On the same side as the label, the lamp sits between the key and the label." })
           ]
         },
         { name: "adjust_by", selector: { number: { step: "any", mode: "box" } } },
@@ -1263,18 +1364,6 @@ let RamsButton = class extends Piece {
     var _a2, _b;
     return ((_a2 = this.config) == null ? void 0 : _a2.shape) !== "round" && ((_b = this.config) == null ? void 0 : _b.shape) !== "wide";
   }
-  areaSize() {
-    const { n: n3, m: m2, u: u2 } = this.fit;
-    if (!u2) return "width:0; height:0";
-    const sq = this.isSquare();
-    return `width:${n3 * u2}px; height:${m2 * u2 + (sq ? 2 * FRAME : 0)}px`;
-  }
-  keySize(shape) {
-    const { n: n3, m: m2, u: u2 } = this.fit;
-    if (shape === "round" || !u2) return "";
-    if (shape !== "wide") return `--u:${u2}px; width:${u2}px; height:${u2}px`;
-    return `--u:${u2}px; width:${n3 * u2}px; height:${m2 * u2}px`;
-  }
   /** The lamp's classes: hidden, dark, or lit (in the colour a state rule gives it). */
   lamp(view, c2) {
     const mode = c2.light ?? "auto";
@@ -1294,33 +1383,55 @@ let RamsButton = class extends Piece {
     const lamp = this.lamp(view, c2);
     const square = this.isSquare();
     const cls = ["key", square ? "sq" : "", c2.shape === "round" || c2.shape === "wide" ? c2.shape : "", tone ? `filled ${tone}` : "", view.active ? "down" : ""].filter(Boolean).join(" ");
-    return b`<div class="cell"><div class="grp ${pos === "inside" ? "below" : pos} ${lamp === "off" ? "" : "has-led"}">
-      <div class="stack">
-        ${lamp === "off" ? A : b`<i class="led ${lamp}"></i>`}
-        <div class="keyarea" style=${this.areaSize()}>${square ? b`<i class="plate"></i>` : A}<button class=${cls} style=${this.keySize(c2.shape)} data-n=${this.fit.n} data-m=${this.fit.m} aria-label=${name || A} @pointerdown=${this.press.down} @pointerup=${this.press.up} @pointerleave=${this.press.up} @click=${this.press.click}>
-          ${c2.icon ? b`<ha-icon class="ico ${c2.icon_tone && c2.icon_tone !== "neutral" ? `tinted ${c2.icon_tone}` : ""}" .icon=${c2.icon}></ha-icon>` : A}
-          ${pos === "inside" && name ? b`<span class="legend">${name}</span>` : A}
-        </button></div>
-      </div>
-      ${pos === "inside" || !name.trim() && (pos === "left" || pos === "right") ? A : b`<div class="txt">${name}</div>`}
-    </div></div>`;
+    const L2 = this.cell;
+    const box = (b2) => `left:${b2.x}px; top:${b2.y}px; width:${b2.w}px; height:${b2.h}px`;
+    const keyStyle = L2 ? `${box(L2.key)}; --u:${L2.u}px` : "visibility:hidden";
+    const n3 = c2.shape === "wide" ? 3 : 1;
+    return b`<div class="cell">
+      ${square && (L2 == null ? void 0 : L2.cut) ? b`<i class="cut" style=${box(L2.cut)}></i>` : A}
+      ${lamp === "off" || !(L2 == null ? void 0 : L2.lamp) ? A : b`<i class="led ${lamp}" style="left:${L2.lamp.cx}px; top:${L2.lamp.cy}px"></i>`}
+      <button class=${cls} style=${keyStyle} data-n=${n3} data-m="1" aria-label=${name || A} @pointerdown=${this.press.down} @pointerup=${this.press.up} @pointerleave=${this.press.up} @click=${this.press.click}>
+        ${c2.icon ? b`<ha-icon class="ico ${c2.icon_tone && c2.icon_tone !== "neutral" ? `tinted ${c2.icon_tone}` : ""}" .icon=${c2.icon}></ha-icon>` : A}
+        ${pos === "inside" && name ? b`<span class="legend">${name}</span>` : A}
+      </button>
+      ${pos === "inside" || !(L2 == null ? void 0 : L2.text) ? A : b`<div class="txt ${L2.text.align}" style=${box(L2.text)}>${name}</div>`}
+    </div>`;
   }
 };
-RamsButton.styles = [tokens, keyStyles, i$3`:host { display: block; }`];
+RamsButton.styles = [
+  tokens,
+  keyStyles,
+  i$3`
+      :host { display: block; }
+      .cell { position: relative; display: block; }
+      .cell > * { position: absolute; box-sizing: border-box; }
+      .cut { background: var(--_cutout); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7), 0 1px 0 var(--_cutout-edge); pointer-events: none; }
+      .cell > .led { margin: -4px 0 0 -4px; }
+      .cell > .txt { padding: 0; min-height: 0; max-width: none; }
+      .cell > .txt.left { text-align: left; } .cell > .txt.right { text-align: right; } .cell > .txt.center { text-align: center; }
+      .cell > .key.sq { margin: 0; }
+      /* a square key stands proud of its cut-out: its underside shows below it, and mostly disappears when pressed */
+      .cell > .key.sq { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 3px 0 color-mix(in srgb, var(--_cap) 52%, #000), 0 4px 3px rgba(0, 0, 0, 0.55); transform: translateY(-1px); }
+      .cell > .key.sq.down, .cell > .key.sq:active { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25), 0 1px 0 color-mix(in srgb, var(--_cap) 52%, #000); transform: translateY(1px); }
+      .cell > .key.sq.filled { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 3px 0 color-mix(in srgb, var(--c) 55%, #000), 0 4px 3px rgba(0, 0, 0, 0.55); }
+    `
+];
 __decorateClass$c([
   r()
-], RamsButton.prototype, "fit", 2);
+], RamsButton.prototype, "cell", 2);
 RamsButton = __decorateClass$c([
   t("rams-button")
 ], RamsButton);
 const faceStyles = i$3`
   :host { display: block; }
-  .wrap { height: 100%; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .wrap { height: 100%; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  /* a title above or below is a 16 px band (4 px space, 12 px line); a hidden copy keeps the same room on the other side */
+  .wrap > .ghost { visibility: hidden; pointer-events: none; }
   /* the title comes first in the markup: that is "above" (column) and "left" (row) */
   .wrap.below { flex-direction: column-reverse; }
   .wrap.left { flex-direction: row; align-items: center; }
   .wrap.right { flex-direction: row-reverse; align-items: center; }
-  .outer { flex: none; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .outer { flex: none; line-height: 12px; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .left .outer, .right .outer { max-width: 40%; }
   .face { flex: 1; min-width: 0; min-height: 0; box-sizing: border-box; }
   .left .face, .right .face { align-self: stretch; }
@@ -1332,12 +1443,14 @@ const faceStyles = i$3`
   .face.black { background: var(--_led-bg); color: var(--_led-ink); --_ink: var(--_led-ink); --_muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8); text-shadow: 0 0 6px color-mix(in srgb, var(--_led-ink) 40%, transparent); }
   .face.sig { background: var(--_sig); color: var(--_ink-on); --_ink: var(--_ink-on); --_muted: color-mix(in srgb, var(--_ink-on) 78%, transparent); border-radius: var(--_radius); box-shadow: 0 0 calc(var(--_glow) * 1.5) color-mix(in srgb, var(--_sig) 50%, transparent); }
 `;
+var __defProp$6 = Object.defineProperty;
 var __getOwnPropDesc$a = Object.getOwnPropertyDescriptor;
 var __decorateClass$b = (decorators, target, key, kind) => {
   var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$a(target, key) : target;
   for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
     if (decorator = decorators[i2])
-      result = decorator(result) || result;
+      result = (kind ? decorator(target, key, result) : decorator(result)) || result;
+  if (kind && result) __defProp$6(target, key, result);
   return result;
 };
 const KNOB = { small: 104, medium: 128, large: 156 };
@@ -1353,15 +1466,46 @@ let RamsSelector = class extends Piece {
     super(...arguments);
     this.hostFrame = false;
     this.minRows = true;
+    this.swipeDown = (e2) => {
+      this.swipe = { x: e2.clientX, y: e2.clientY, moved: false };
+    };
+    this.swipeMove = (e2) => {
+      const sw = this.swipe;
+      if (!sw) return;
+      if (!sw.moved && Math.hypot(e2.clientX - sw.x, e2.clientY - sw.y) < 8) return;
+      if (!sw.moved) {
+        sw.moved = true;
+        e2.currentTarget.setPointerCapture(e2.pointerId);
+      }
+      const i2 = this.nearest(e2.currentTarget, e2);
+      if (i2 >= 0 && i2 !== this.dragTo) this.dragTo = i2;
+    };
+    this.swipeUp = (e2) => {
+      const sw = this.swipe;
+      this.swipe = void 0;
+      if (!(sw == null ? void 0 : sw.moved)) return;
+      e2.preventDefault();
+      const i2 = this.dragTo;
+      if (i2 !== void 0 && i2 !== this.realCurrent()) this.select(this.stops()[i2].option);
+      window.clearTimeout(this.dragTimer);
+      this.dragTimer = window.setTimeout(() => this.dragTo = void 0, 2e3);
+    };
     this.fitKnob = () => {
       var _a2, _b;
       const slot = (_a2 = this.shadowRoot) == null ? void 0 : _a2.querySelector(".kslot");
       if (!slot) return;
-      const e2 = this.knobExtent();
       const floor = KNOB[((_b = this.config) == null ? void 0 : _b.size) ?? "small"] * 0.6;
-      const k2 = Math.floor(Math.max(floor, Math.min(slot.clientWidth / (e2.maxX - e2.minX), slot.clientHeight / (e2.maxY - e2.minY))));
       const set = (name, v2) => this.style.getPropertyValue(name) !== v2 && this.style.setProperty(name, v2);
+      const before = this.kpx();
+      let e2 = this.knobExtent();
+      let k2 = 0;
+      for (let round = 0; round < 4; round++) {
+        e2 = this.knobExtent();
+        k2 = Math.floor(Math.max(floor, Math.min(slot.clientWidth / (e2.maxX - e2.minX), slot.clientHeight / (e2.maxY - e2.minY))));
+        set("--_K", `${k2}px`);
+      }
       set("--_K", `${k2}px`);
+      if (Math.abs(k2 - before) >= 1) this.requestUpdate();
       set("--_dx", `${Math.round(-((e2.minX + e2.maxX) / 2) * k2)}px`);
       set("--_dy", `${Math.round(-((e2.minY + e2.maxY) / 2) * k2)}px`);
     };
@@ -1447,12 +1591,12 @@ let RamsSelector = class extends Piece {
     return !!((_a2 = this.config) == null ? void 0 : _a2.entity) || this.sceneMode() || super.actionable();
   }
   /** The translated name of an on/off state, as Home Assistant shows it. */
-  stateName(state) {
+  stateName(state2) {
     var _a2, _b, _c;
     const c2 = this.config;
     const e2 = c2.entity ? (_a2 = this.hass) == null ? void 0 : _a2.states[c2.entity] : void 0;
-    const t2 = e2 ? (_c = (_b = this.hass).formatEntityState) == null ? void 0 : _c.call(_b, e2, state) : void 0;
-    return t2 || state;
+    const t2 = e2 ? (_c = (_b = this.hass).formatEntityState) == null ? void 0 : _c.call(_b, e2, state2) : void 0;
+    return t2 || state2;
   }
   /** The stops in the entity's order (or as the options list gives them). */
   stops() {
@@ -1511,10 +1655,14 @@ let RamsSelector = class extends Piece {
     return ((_a2 = this.config) == null ? void 0 : _a2.orientation) === "left" || ((_b = this.config) == null ? void 0 : _b.orientation) === "up";
   }
   current() {
+    if (this.dragTo !== void 0) return this.dragTo;
+    return this.realCurrent();
+  }
+  realCurrent() {
     var _a2, _b, _c;
     if (this.sceneMode()) return this.sceneCurrent();
-    const state = ((_a2 = this.config) == null ? void 0 : _a2.entity) ? (_c = (_b = this.hass) == null ? void 0 : _b.states[this.config.entity]) == null ? void 0 : _c.state : void 0;
-    return state === void 0 ? -1 : this.stops().findIndex((s2) => s2.option === state);
+    const state2 = ((_a2 = this.config) == null ? void 0 : _a2.entity) ? (_c = (_b = this.hass) == null ? void 0 : _b.states[this.config.entity]) == null ? void 0 : _c.state : void 0;
+    return state2 === void 0 ? -1 : this.stops().findIndex((s2) => s2.option === state2);
   }
   isBoolean() {
     var _a2, _b;
@@ -1532,6 +1680,36 @@ let RamsSelector = class extends Piece {
     if (!(c2 == null ? void 0 : c2.entity) || !this.hass) return;
     if (this.isBoolean()) void this.hass.callService("homeassistant", option === "on" ? "turn_on" : "turn_off", { entity_id: c2.entity });
     else if (domain === "input_select" || domain === "select") void this.hass.callService(domain, "select_option", { entity_id: c2.entity, option });
+  }
+  /** The stop nearest the pointer: by angle round the knob's centre, or by distance along the lever. */
+  nearest(el, e2) {
+    const disc = el.querySelector(".disc");
+    if (disc) {
+      const r2 = disc.getBoundingClientRect();
+      const a2 = Math.atan2(e2.clientX - (r2.left + r2.width / 2), -(e2.clientY - (r2.top + r2.height / 2))) * 180 / Math.PI;
+      const diff = (b2) => Math.abs(((a2 - b2) % 360 + 540) % 360 - 180);
+      const angles = this.knobAngles();
+      return angles.reduce((best2, b2, i2) => diff(b2) < diff(angles[best2]) ? i2 : best2, 0);
+    }
+    let best = -1;
+    let dist = Infinity;
+    el.querySelectorAll(".stop").forEach((b2) => {
+      const r2 = b2.getBoundingClientRect();
+      const d2 = Math.hypot(e2.clientX - (r2.left + r2.width / 2), e2.clientY - (r2.top + r2.height / 2));
+      if (d2 < dist) {
+        dist = d2;
+        best = Number(b2.dataset.i);
+      }
+    });
+    return best;
+  }
+  willUpdate(changed) {
+    super.willUpdate(changed);
+    if (changed.has("hass") && this.dragTo !== void 0 && !this.swipe && this.realCurrent() === this.dragTo) {
+      window.clearTimeout(this.dragTimer);
+      this.dragTimer = void 0;
+      this.dragTo = void 0;
+    }
   }
   /** A tap on the current stop steps on; a tap on another stop goes there. */
   choose(i2) {
@@ -1591,10 +1769,22 @@ let RamsSelector = class extends Piece {
   labelSizes(s2) {
     var _a2;
     const show = ((_a2 = this.config) == null ? void 0 : _a2.show) ?? "auto";
+    const K = this.kpx();
     return this.stops().map((x2) => {
       const chars = show === "none" ? 0 : show === "labels" || show === "both" || !x2.icon ? x2.label.length : 0;
-      return { w: (chars ? Math.min(0.9, 0.07 * chars + 0.05) + (show === "both" ? 0.1 : 0) : show === "none" ? 0.04 : 0.14) * s2, h: 0.1 * s2 };
+      return { w: chars ? (8.2 * chars + 4) / K + (show === "both" ? 0.1 : 0) : show === "none" ? 0.04 : 0.14, h: 14 / K };
     });
+  }
+  /** The knob's square in px: as last fitted, else its size. */
+  kpx() {
+    var _a2;
+    return parseFloat(this.style.getPropertyValue("--_K")) || KNOB[((_a2 = this.config) == null ? void 0 : _a2.size) ?? "small"];
+  }
+  /** Lamp above or below a knob: just beyond the scale arc, in its own band; labels on that side move out to make room. */
+  knobLamp() {
+    const c2 = this.config;
+    if ((c2 == null ? void 0 : c2.shape) !== "knob" || c2.light !== "above" && c2.light !== "below") return 0;
+    return (c2.light === "below" ? 1 : -1) * (this.markRadius() + 14 / this.kpx());
   }
   /** The width of a row of labels: the fan of lamps and a little more, or what the texts need with a gap between them. */
   rowWidth(s2) {
@@ -1614,7 +1804,8 @@ let RamsSelector = class extends Piece {
       const W = this.rowWidth(s2);
       const order2 = this.rowOrder();
       const gap2 = order2.length > 1 ? (W - order2.reduce((t2, i2) => t2 + size[i2].w, 0)) / (order2.length - 1) : 0;
-      const cy = ((c2 == null ? void 0 : c2.labels_position) === "below" ? 1 : -1) * (reach + 0.05 * s2);
+      const pushed = this.knobLamp() !== 0 && ((c2 == null ? void 0 : c2.labels_position) ?? "above") === (c2 == null ? void 0 : c2.light) ? 16 / this.kpx() : 0;
+      const cy = ((c2 == null ? void 0 : c2.labels_position) === "below" ? 1 : -1) * (reach + 0.05 * s2 + pushed);
       const out2 = [];
       let x2 = -W / 2;
       for (const i2 of order2) {
@@ -1636,16 +1827,7 @@ let RamsSelector = class extends Piece {
   }
   /** How much to shrink the labels so that no two touch (at the side), or so that a row of them is not wider than the knob's square. */
   labelScale() {
-    var _a2, _b;
-    const tb = ((_a2 = this.config) == null ? void 0 : _a2.labels_position) === "left" || ((_b = this.config) == null ? void 0 : _b.labels_position) === "right";
-    for (const s2 of [1, 0.92, 0.84, 0.77, 0.7, 0.64]) {
-      if (!tb) {
-        if (this.rowWidth(s2) <= 1.1) return s2;
-        continue;
-      }
-      if (this.colHeight(s2) <= 1.1) return s2;
-    }
-    return 0.64;
+    return 1;
   }
   /** What the knob's drawing covers, as fractions of its square measured from its centre (y down): the cap, the labels and the scale. */
   knobExtent() {
@@ -1666,6 +1848,11 @@ let RamsSelector = class extends Piece {
         maxY = Math.max(maxY, 0.34 * sy + 0.03);
       }
     });
+    const ly = this.knobLamp();
+    if (ly) {
+      minY = Math.min(minY, ly - 8 / this.kpx());
+      maxY = Math.max(maxY, ly + 8 / this.kpx());
+    }
     return { minX, maxX, minY, maxY: maxY + 0.03 };
   }
   disconnectedCallback() {
@@ -1749,21 +1936,20 @@ let RamsSelector = class extends Piece {
     };
     const lampsOnly = stops.map((s2, i2) => lampOf(s2, angle(i2)));
     const ls = this.labelScale();
-    const row = tb ? A : b`<div class="lrow" style="--W:${this.rowWidth(ls)}; --Y:${(c2.labels_position === "below" ? 1 : -1) * (this.labelReach() + 0.05 * ls)}">${this.rowOrder().map((i2) => labelOf(stops[i2], i2))}</div>`;
+    const row = tb ? A : b`<div class="lrow" style="--W:${this.rowWidth(ls)}; --Y:${(c2.labels_position === "below" ? 1 : -1) * (this.labelReach() + 0.05 * ls + (this.knobLamp() !== 0 && (c2.labels_position ?? "above") === c2.light ? 16 / this.kpx() : 0))}">${this.rowOrder().map((i2) => labelOf(stops[i2], i2))}</div>`;
     const col = tb ? b`<div class="lcol ${c2.labels_position === "left" ? "l" : "r"}" style="--H:${this.colHeight(ls)}; --R:${this.labelReach() * 100}">${this.colOrder().map((i2) => labelOf(stops[i2], i2))}</div>` : A;
     const pts = lampsOnly;
     return b`<div class="wrap ${pos}">
       ${pos ? b`<span class="outer">${title}</span>` : A}
-      <div class="face k" style="overflow: visible; gap: 12px; --S:${S2}px">${c2.light === "below" ? A : lamp}
-        <div class="kslot"><div class="knobbox ${tb ? "tb" : ""}" style="--a:${cap}deg; --fs:${z2.fs}px; --ico:${z2.ico}px; --lf:${(8.6 * ls).toFixed(2)}">${arc}${pts}${row}${col}<span class="disc ${ptr ? "ptr" : ""} ${now < 0 ? "none" : ""}"><span class="turn">${ptr ? drop : b`<i class="dot"></i>`}</span></span><button class="half l ${this.nudgeTo(-1, sgn) < 0 ? "off" : ""}" aria-label=${tb ? "Up" : "Left"} @click=${() => this.nudge(-1, sgn)}></button><button class="half r ${this.nudgeTo(1, sgn) < 0 ? "off" : ""}" aria-label=${tb ? "Down" : "Right"} @click=${() => this.nudge(1, sgn)}></button></div></div>
-      ${c2.light === "below" ? lamp : A}</div>
+      <div class="face k" style="overflow: visible; gap: 12px; --S:${S2}px">
+        <div class="kslot"><div class="knobbox ${tb ? "tb" : ""}" @pointerdown=${this.swipeDown} @pointermove=${this.swipeMove} @pointerup=${this.swipeUp} @pointercancel=${this.swipeUp} style="--a:${cap}deg; --fs:${z2.fs}px; --ico:${z2.ico}px; --lf:${(8.6 * ls).toFixed(2)}">${arc}${pts}${row}${col}${this.knobLamp() ? b`<span class="klamp" style="--ly:${this.knobLamp()}">${lamp}</span>` : A}<span class="disc ${ptr ? "ptr" : ""} ${now < 0 ? "none" : ""}"><span class="turn">${ptr ? drop : b`<i class="dot"></i>`}</span></span><button class="half l ${this.nudgeTo(-1, sgn) < 0 ? "off" : ""}" aria-label=${tb ? "Up" : "Left"} @click=${() => this.nudge(-1, sgn)}></button><button class="half r ${this.nudgeTo(1, sgn) < 0 ? "off" : ""}" aria-label=${tb ? "Down" : "Right"} @click=${() => this.nudge(1, sgn)}></button></div></div></div>
     </div>`;
   }
   render() {
     var _a2, _b, _c;
     const c2 = this.config;
     if (!c2) return A;
-    const vertical = this.vertical();
+    const vertical2 = this.vertical();
     const stops = this.stops();
     const n3 = Math.max(1, stops.length);
     const order = stops.map((_2, i2) => i2);
@@ -1773,8 +1959,8 @@ let RamsSelector = class extends Piece {
     const show = c2.show ?? "auto";
     const z2 = SIZES[c2.size ?? "small"];
     const lines = !!c2.lines && c2.light !== "options";
-    const side = c2.labels_position ?? (vertical ? "right" : "above");
-    const before = vertical ? side === "left" || side === "above" : side === "above" || side === "left";
+    const side = c2.labels_position ?? (vertical2 ? "right" : "above");
+    const before = vertical2 ? side === "left" || side === "above" : side === "above" || side === "left";
     const view = readState(this.hass, c2.entity, c2);
     if (this.sceneMode()) {
       const cur = this.judgedOption();
@@ -1797,11 +1983,15 @@ let RamsSelector = class extends Piece {
       return b`<button class="lab ${where} ${i2 === now ? "on" : ""}" title=${s2.label} @click=${() => this.choose(i2)}>${lines ? b`<i class="lead"></i>` : A}${own ? b`<span class="lane"><i class="lamp sm ${tone ? `on ${tone}` : ""}"></i></span>` : A}${icon}${text}</button>`;
     })}</div>`;
     if (c2.shape === "knob") return this.knob(c2, stops, now, show, z2, lamp, title, pos, own, lines);
-    const slot = b`<div class="slot"><div class="stops">${order.map((i2) => b`<button class="stop" aria-label=${stops[i2].label} @click=${() => this.choose(i2)}></button>`)}</div><i class="lever ${now < 0 ? "none" : ""}"></i></div>`;
-    const ctl = b`<div class="ctl ${vertical ? "v" : "h"}" style="--n:${n3}; --i:${slotIndex}; --p:${z2.p}px; --fs:${z2.fs}px; --ico:${z2.ico}px">${before ? labels : A}${slot}${before ? A : labels}</div>`;
+    const slot = b`<div class="slot" @pointerdown=${this.swipeDown} @pointermove=${this.swipeMove} @pointerup=${this.swipeUp} @pointercancel=${this.swipeUp}><div class="stops">${order.map((i2) => b`<button class="stop" data-i=${i2} aria-label=${stops[i2].label} @click=${() => this.choose(i2)}></button>`)}</div><i class="lever ${now < 0 ? "none" : ""}"></i></div>`;
+    const ghost = labels === A ? A : b`<div class="ghost" aria-hidden="true">${labels}</div>`;
+    const ctl = b`<div class="ctl ${vertical2 ? "v" : "h"}" style="--n:${n3}; --i:${slotIndex}; --p:${z2.p}px; --fs:${z2.fs}px; --ico:${z2.ico}px">${before ? labels : ghost}${slot}${before ? ghost : labels}</div>`;
+    const ghostLamp = lamp === A ? A : b`<i class="lamp ghost"></i>`;
+    const stacked = pos === "above" || pos === "below";
     return b`<div class="wrap ${pos}">
       ${pos ? b`<span class="outer">${title}</span>` : A}
-      <div class="face ${vertical ? "v" : "h"}">${c2.light === "below" ? A : lamp}${ctl}${c2.light === "below" ? lamp : A}</div>
+      <div class="face ${vertical2 ? "v" : "h"}">${c2.light === "below" ? ghostLamp : lamp}${ctl}${c2.light === "below" ? lamp : ghostLamp}</div>
+      ${stacked ? b`<span class="outer ghost" aria-hidden="true">${title}</span>` : A}
     </div>`;
   }
 };
@@ -1812,10 +2002,13 @@ RamsSelector.styles = [
       /* a flex column, so the card fills the height its rows give it even where the host's own height is not known (sections view) */
       :host { display: flex; flex-direction: column; }
       .wrap { flex: 1; }
-      /* a horizontal lever and its title sit together at the top of the cell; a vertical one takes the cell's height */
-      .wrap { justify-content: flex-start; }
+      /* the lever (with its mirrored bands) sits in the middle of the cell, so the slot is on the cell's centre line; a vertical one takes the cell's height */
+      .wrap { justify-content: center; }
       .face.h { flex: none; }
       .wrap.left .face.h, .wrap.right .face.h { flex: 1; }
+      .ghost { visibility: hidden; pointer-events: none; }
+      .ctl.h > .ghost { width: 100%; }
+      .ctl.v > .ghost { flex: none; display: flex; }
       .face { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 0; overflow: visible; }
       .ctl { box-sizing: border-box; min-width: 0; display: flex; gap: 4px; }
       .ctl.h { flex-direction: column; width: 100%; max-width: calc(var(--n) * 110px); }
@@ -1841,7 +2034,9 @@ RamsSelector.styles = [
       .face.k { flex: 1; align-self: stretch; min-height: 0; }
       .kslot { flex: 1; min-height: 0; align-self: stretch; position: relative; }
       .knobbox { position: absolute; left: 50%; top: 50%; width: var(--_K, var(--S)); height: var(--_K, var(--S)); transform: translate(calc(-50% + var(--_dx, 0px)), calc(-50% + var(--_dy, 0px))); container-type: size; }
-      .knobbox .lab { font-size: min(calc(var(--fs) * 1.4), max(7px, calc(var(--lf, 8.6) * 1cqmin))); }
+      /* stop labels are 10 px capitals like every label; only the knob itself follows Size */
+      .knobbox .lab { font-size: 10px; }
+      .klamp { position: absolute; left: 50%; top: calc(50% + var(--ly) * 100cqmin); transform: translate(-50%, -50%); }
       .knobbox .ico { --mdc-icon-size: max(var(--ico), 14cqmin); width: max(var(--ico), 14cqmin); height: max(var(--ico), 14cqmin); }
       .knobbox .lamp.sm { width: max(8px, 6cqmin); height: max(8px, 6cqmin); }
       /* round cap: spun metal with a sheen that stays put while the red dot turns; the shadow falls the same way whatever the position */
@@ -1885,7 +2080,7 @@ RamsSelector.styles = [
       .h .labels { grid-template-columns: repeat(var(--n), 1fr); width: 100%; }
       .v .labels { grid-template-rows: repeat(var(--n), 1fr); flex: none; width: max-content; max-width: 70%; }
       /* from the slot outward: line, lamp, icon, text. The lamp and icon sit in lanes of their own, so they line up whatever the text. */
-      .lab { all: unset; box-sizing: border-box; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 0 1px; cursor: pointer; font-size: var(--fs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--_muted); -webkit-tap-highlight-color: transparent; }
+      .lab { all: unset; box-sizing: border-box; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 0 1px; cursor: pointer; font-size: 10px; line-height: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); -webkit-tap-highlight-color: transparent; }
       .lab.on { color: var(--_ink); }
       .lab span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .h .lab { flex-direction: column; justify-content: center; gap: 3px; }
@@ -1906,20 +2101,118 @@ RamsSelector.styles = [
       .v .lane { width: 8px; }
       .ico { --mdc-icon-size: var(--ico); flex: none; display: inline-flex; width: var(--ico); height: var(--ico); }
       .lamp.sm { width: 8px; height: 8px; }
-      .lamp { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--_lens); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35); }
+      .lamp { flex: none; display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--_lens); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35); }
       .lamp.on { background: var(--l); box-shadow: 0 0 max(var(--_glow), 6px) 1px color-mix(in srgb, var(--l) 85%, transparent), inset 0 0 2px rgba(255, 255, 255, 0.6); }
       .lamp.red { --l: var(--_alert); } .lamp.orange { --l: var(--_orange); } .lamp.blue { --l: var(--_blue); } .lamp.green { --l: var(--_green); } .lamp.grey { --l: var(--_grey); }
     `
 ];
+__decorateClass$b([
+  r()
+], RamsSelector.prototype, "dragTo", 2);
 RamsSelector = __decorateClass$b([
   t("rams-selector")
 ], RamsSelector);
+const G = {
+  A: ".###.#...##...#######...##...##...#",
+  B: "####.#...##...#####.#...##...#####.",
+  C: ".###.#...##....#....#....#...#.###.",
+  D: "###..#..#.#...##...##...##..#.###..",
+  E: "######....#....####.#....#....#####",
+  F: "######....#....####.#....#....#....",
+  G: ".###.#...##....#.####...##...#.####",
+  H: "#...##...##...#######...##...##...#",
+  I: ".###...#....#....#....#....#...###.",
+  J: "..###...#....#....#....##..#..##...",
+  K: "#...##..#.#.#..##...#.#..#..#.#...#",
+  L: "#....#....#....#....#....#....#####",
+  M: "#...###.###.#.##.#.##...##...##...#",
+  N: "#...##...###..##.#.##..###...##...#",
+  O: ".###.#...##...##...##...##...#.###.",
+  P: "####.#...##...#####.#....#....#....",
+  Q: ".###.#...##...##...##.#.##..#..##.#",
+  R: "####.#...##...#####.#.#..#..#.#...#",
+  S: ".#####....#.....###.....#....#####.",
+  T: "#####..#....#....#....#....#....#..",
+  U: "#...##...##...##...##...##...#.###.",
+  V: "#...##...##...##...##...#.#.#...#..",
+  W: "#...##...##...##.#.##.#.##.#.#.#.#.",
+  X: "#...##...#.#.#...#...#.#.#...##...#",
+  Y: "#...##...#.#.#...#....#....#....#..",
+  Z: "#####....#...#...#...#...#....#####",
+  "0": ".###.#...##..###.#.###..##...#.###.",
+  "1": "..#...##....#....#....#....#...###.",
+  "2": ".###.#...#....#...#...#...#...#####",
+  "3": "#####...#...#.....#.....##...#.###.",
+  "4": "...#...##..#.#.#..#.#####...#....#.",
+  "5": "######....####.....#....##...#.###.",
+  "6": "..##..#...#....####.#...##...#.###.",
+  "7": "#####....#...#...#...#....#....#...",
+  "8": ".###.#...##...#.###.#...##...#.###.",
+  "9": ".###.#...##...#.####....#...#..##..",
+  " ": "...................................",
+  ".": "..............................##...",
+  ",": ".....................##....#...#...",
+  ";": "......##...##........##....#...#...",
+  ":": ".....##...##.........##...##.......",
+  "-": "...............#####...............",
+  "+": ".......#....#..#####..#....#.......",
+  "/": ".........#...#...#...#...#.........",
+  "%": "##...##..#...#...#...#...#..##...##",
+  "°": ".##..#..#..##......................",
+  "!": "..#....#....#....#....#.........#..",
+  "?": ".###.#...#....#...#...#.........#..",
+  "(": "...#...#...#....#....#.....#.....#.",
+  ")": ".#.....#.....#....#....#...#...#...",
+  "<": "...#...#...#...#.....#.....#.....#.",
+  ">": ".#.....#.....#.....#...#...#...#...",
+  "=": "..........#####.....#####..........",
+  "'": "..#....#...#.......................",
+  "_": "..............................#####"
+};
+const NARROW = /* @__PURE__ */ new Set([".", ",", ":", ";", "'", "!", "°", " "]);
+function span(ch, g2) {
+  if (!NARROW.has(ch)) return [0, 5];
+  if (ch === " ") return [0, 2];
+  const cols = [0, 1, 2, 3, 4].filter((c2) => [0, 1, 2, 3, 4, 5, 6].some((r2) => g2[r2 * 5 + c2] === "#"));
+  return [cols[0], cols[cols.length - 1] + 1];
+}
+function dotColumns(text) {
+  const chars = [...text.toUpperCase()];
+  return Math.max(0, chars.reduce((n3, ch) => {
+    const [a2, b2] = span(ch, G[ch] ?? G["?"]);
+    return n3 + b2 - a2 + 1;
+  }, 0) - 1);
+}
+function dotText(text, pitch) {
+  const chars = [...text.toUpperCase()];
+  const r2 = pitch * 0.4;
+  const on = [];
+  const off = [];
+  let col = 0;
+  chars.forEach((ch, i2) => {
+    const g2 = G[ch] ?? G["?"];
+    const [from, to] = span(ch, g2);
+    for (let c2 = from; c2 < to; c2++) {
+      for (let row = 0; row < 7; row++) {
+        const x2 = (col + c2 - from + 0.5) * pitch;
+        const y3 = (row + 0.5) * pitch;
+        (g2[row * 5 + c2] === "#" ? on : off).push(`M${x2 - r2} ${y3}a${r2} ${r2} 0 1 0 ${2 * r2} 0a${r2} ${r2} 0 1 0 ${-2 * r2} 0`);
+      }
+    }
+    col += to - from + (i2 < chars.length - 1 ? 1 : 0);
+  });
+  const w2 = Math.max(1, col) * pitch;
+  return w$1`<svg class="dots" width=${w2} height=${7 * pitch} viewBox="0 0 ${w2} ${7 * pitch}" aria-label=${text} role="img">
+    <path d=${off.join("")} fill="currentColor" opacity="0.07"></path><path d=${on.join("")} fill="currentColor"></path></svg>`;
+}
+var __defProp$5 = Object.defineProperty;
 var __getOwnPropDesc$9 = Object.getOwnPropertyDescriptor;
 var __decorateClass$a = (decorators, target, key, kind) => {
   var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$9(target, key) : target;
   for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
     if (decorator = decorators[i2])
-      result = decorator(result) || result;
+      result = (kind ? decorator(target, key, result) : decorator(result)) || result;
+  if (kind && result) __defProp$5(target, key, result);
   return result;
 };
 let RamsDisplay = class extends Piece {
@@ -1928,6 +2221,36 @@ let RamsDisplay = class extends Piece {
     this.defaultFrame = "recessed";
     this.hostFrame = false;
     this.press = new Press(this, () => this.actionable() ? this.config : void 0);
+  }
+  firstUpdated() {
+    this.ro = new ResizeObserver(() => this.measure());
+    this.ro.observe(this);
+  }
+  updated() {
+    this.measure();
+  }
+  disconnectedCallback() {
+    var _a2;
+    super.disconnectedCallback();
+    (_a2 = this.ro) == null ? void 0 : _a2.disconnect();
+  }
+  /** The face and an outside title, laid out by the same cell rules as a button: mirrored bands, title beside on one centre line. */
+  measure() {
+    const c2 = this.config;
+    const el = this.renderRoot.querySelector(".cell");
+    if (!c2 || !el) return;
+    const where = this.outside();
+    const probe = this.renderRoot.querySelector(".probe");
+    const gap = parseFloat(getComputedStyle(this).getPropertyValue("--_gap")) || 8;
+    const next = layoutCell({ width: el.clientWidth, height: el.clientHeight, gap, shape: "fill", text: where, textWidth: probe ? Math.ceil(probe.getBoundingClientRect().width) + 2 : 0 });
+    if (JSON.stringify(next) !== JSON.stringify(this.cell)) this.cell = next;
+  }
+  /** Where the title sits outside the face, if it does. */
+  outside() {
+    var _a2;
+    const c2 = this.config;
+    const where = c2.title_position ?? "below";
+    return where !== "inside" && !!((_a2 = c2.title) == null ? void 0 : _a2.trim()) && (c2.show ?? "all") !== "title" ? where : void 0;
   }
   actionable() {
     var _a2;
@@ -1965,11 +2288,12 @@ let RamsDisplay = class extends Piece {
           name: "",
           schema: [
             { name: "unit", selector: { text: {} } },
+            dropdown("show", [["all", "Title and value"], ["value", "Value only"], ["title", "Title only"], ["none", "Nothing: icon or lamp only"]]),
             dropdown("size", [["small", "Small"], ["medium", "Medium"], ["large", "Large"]]),
-            dropdown("show", [["all", "Title and value"], ["value", "Value only"], ["title", "Title only"], ["none", "Icon and light only"]]),
-            dropdown("title_position", [["inside", "Inside"], ["above", "Above"], ["below", "Below"], ["left", "Left"], ["right", "Right"]]),
-            dropdown("align", [["start", "Left"], ["center", "Centre"], ["end", "Right"]]),
-            dropdown("light", [["none", "None"], ["left", "Left"], ["right", "Right"], ["only", "Only the light"]], { label: "Lamp in the display", helper: "A small lamp next to the text. It lights when the entity is on, or shows a warning colour from your warning states." })
+            dropdown("font", [["normal", "Normal"], ["dot", "Dot matrix"]], { label: "Lettering" }),
+            dropdown("title_position", [["below", "Below"], ["above", "Above"], ["left", "Left"], ["right", "Right"], ["inside", "Inside the display"]]),
+            dropdown("align", [["center", "Centre"], ["start", "Left"], ["end", "Right"]], { label: "Text alignment" }),
+            dropdown("light", [["none", "None"], ["left", "Left of the text"], ["right", "Right of the text"]], { label: "Lamp in the display", helper: "A lamp inside the display. It lights in the colour your state rules give. With nothing else shown it sits in the middle." })
           ]
         },
         ...layoutFields(),
@@ -2016,6 +2340,27 @@ let RamsDisplay = class extends Piece {
       computeHelper
     };
   }
+  /** Dot spacing for the value: the dots are as high as the normal lettering of that size. */
+  pitch() {
+    var _a2;
+    return { small: 2, medium: 2.4, large: 6 }[((_a2 = this.config) == null ? void 0 : _a2.size) ?? "medium"];
+  }
+  /** A dot spacing no larger than wanted, small enough for the text to fit across the display. */
+  fitPitch(text, want) {
+    var _a2;
+    const room = (((_a2 = this.cell) == null ? void 0 : _a2.key.w) ?? 0) - 2 * 8 - 2;
+    const cols = dotColumns(text);
+    return room > 0 && cols > 0 ? Math.min(want, room / cols) : want;
+  }
+  /** The value and its unit, in the normal typeface or as dots. */
+  valueText() {
+    const c2 = this.config;
+    if (c2.font === "dot") {
+      const pitch = this.pitch();
+      return b`<span class="txt dot">${dotText(this.value(), pitch)}${c2.unit ? b`<span class="unit">${dotText(c2.unit, pitch * 0.6)}</span>` : A}</span>`;
+    }
+    return b`<span class="txt">${this.value()}${c2.unit ? b`<span class="unit">${c2.unit}</span>` : A}</span>`;
+  }
   value() {
     var _a2;
     const c2 = this.config;
@@ -2029,25 +2374,28 @@ let RamsDisplay = class extends Piece {
     const c2 = this.config;
     if (!c2) return A;
     const title = ((_a2 = c2.title) == null ? void 0 : _a2.trim()) ?? "";
-    const where = c2.title_position ?? "below";
-    const outside = where !== "inside" && !!title && (c2.show ?? "all") !== "title";
+    const outside = !!this.outside();
     const inside = !!title && !outside;
-    const light = this.lamp() ? c2.light : "none";
-    const show = c2.show ?? "all";
+    const legacyOnly = c2.light === "only";
+    const show = legacyOnly ? "none" : c2.show ?? "all";
+    const light = !this.lamp() ? "none" : legacyOnly || show === "none" && !c2.icon ? "only" : c2.light;
     const notext = show === "none" && light !== "only";
     const showTitle = inside && (show === "all" || show === "title");
     const showValue = show === "all" || show === "value";
-    const cls = [c2.align ?? "start", c2.size ?? "medium", showTitle && light !== "only" ? "has-title" : "", notext ? "notext" : "", !showValue ? "noval" : "", light !== "none" ? `lamp-${light}` : ""].filter(Boolean).join(" ");
+    const cls = [c2.align ?? "center", c2.size ?? "medium", showTitle && light !== "only" ? "has-title" : "", notext ? "notext" : "", !showValue ? "noval" : "", light !== "none" ? `lamp-${light}` : ""].filter(Boolean).join(" ");
     const tone = light !== "none" ? readState(this.hass, c2.entity, c2).signal : void 0;
     const face = [c2.frame ?? this.defaultFrame, this.hasAttribute("signal") ? "sig" : ""].filter((x2) => x2 && x2 !== "none").join(" ");
-    return b`<div class="wrap ${outside ? where : ""} ${light === "only" ? "lamp-only" : ""}">
-      ${outside ? b`<span class="outer">${title}</span>` : A}
-      <div class="face ${face}" @pointerdown=${this.press.down} @pointerup=${this.press.up} @pointerleave=${this.press.up} @click=${this.press.click}>
+    const L2 = this.cell;
+    const box = (r2) => `left:${r2.x}px; top:${r2.y}px; width:${r2.w}px; height:${r2.h}px`;
+    return b`<div class="cell">
+      ${outside ? b`<span class="probe">${title}</span>` : A}
+      ${outside && (L2 == null ? void 0 : L2.text) ? b`<span class="outer ${L2.text.align}" style=${box(L2.text)}>${title}</span>` : A}
+      <div class="face ${face}" style=${L2 ? box(L2.key) : "visibility:hidden"} @pointerdown=${this.press.down} @pointerup=${this.press.up} @pointerleave=${this.press.up} @click=${this.press.click}>
         <div class="box ${cls}">
           ${light !== "none" ? b`<i class="lamp ${tone ? `on ${tone}` : ""}"></i>` : A}
           ${light === "only" ? A : b`<div class="block">
-            ${showTitle ? b`<span class="title">${title}</span>` : A}
-            <span class="value">${c2.icon ? b`<ha-icon class="ico" .icon=${c2.icon}></ha-icon>` : A}${showValue ? b`<span class="txt">${this.value()}${c2.unit ? b`<span class="unit">${c2.unit}</span>` : A}</span>` : A}</span>
+            ${showTitle ? b`<span class="title">${c2.font === "dot" ? dotText(title, this.fitPitch(title, this.pitch() * 0.6)) : title}</span>` : A}
+            <span class="value">${c2.icon ? b`<ha-icon class="ico" .icon=${c2.icon}></ha-icon>` : A}${showValue ? this.valueText() : A}</span>
           </div>`}
         </div>
       </div>
@@ -2073,11 +2421,16 @@ RamsDisplay.styles = [
       .notext.start { justify-content: flex-start; } .notext.center { justify-content: center; } .notext.end { justify-content: flex-end; }
       .notext.lamp-right.start { justify-content: flex-end; } .notext.lamp-right.end { justify-content: flex-start; }
       /* a lamp with its label beside it: the lamp keeps a fixed column, so lamps line up from card to card, and the label takes all the room that is left, next to its lamp */
-      .wrap.lamp-only.left .face, .wrap.lamp-only.right .face { flex: none; width: 28px; }
-      .wrap.lamp-only.left .outer, .wrap.lamp-only.right .outer { flex: 1; max-width: none; }
-      .wrap.lamp-only.right .outer { text-align: left; }
-      .wrap.lamp-only.left .outer { text-align: right; }
       .has-title { padding: 8px 0; }
+      .cell { position: relative; height: 100%; min-height: var(--_min, 24px); }
+      .cell > .face { position: absolute; overflow: hidden; }
+      .cell > .outer { position: absolute; height: 12px; line-height: 12px; max-width: none; padding: 0; }
+      .outer.left { text-align: left; } .outer.right { text-align: right; } .outer.center { text-align: center; }
+      .probe { position: absolute; visibility: hidden; white-space: nowrap; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
+      .face .box { gap: 8px; }
+      .txt.dot { gap: 0.25em; align-items: flex-end; }
+      .txt.dot .unit { display: inline-flex; color: inherit; opacity: 0.85; }
+      .dots { display: block; overflow: visible; }
       .lamp { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--_lens); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35); }
       .lamp-only .lamp { width: 16px; height: 16px; }
       .lamp.on { background: var(--l); box-shadow: 0 0 max(var(--_glow), 6px) 1px color-mix(in srgb, var(--l) 85%, transparent), inset 0 0 2px rgba(255, 255, 255, 0.6); }
@@ -2088,11 +2441,14 @@ RamsDisplay.styles = [
       .txt { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; }
       .ico { --mdc-icon-size: 1.1em; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.1em; height: 1.1em; margin-right: 6px; }
       .small .value { font-size: 12px; }
-      .medium .value { font-size: 20px; }
+      .medium .value { font-size: 16px; }
       .large .value { font-size: 44px; letter-spacing: -0.02em; }
       .unit { font-size: max(0.45em, 11px); color: var(--_muted); letter-spacing: 0; }
     `
 ];
+__decorateClass$a([
+  r()
+], RamsDisplay.prototype, "cell", 2);
 RamsDisplay = __decorateClass$a([
   t("rams-display")
 ], RamsDisplay);
@@ -2139,7 +2495,7 @@ let RamsLabel = class extends Piece {
             { name: "unit", selector: { text: {} } },
             dropdown("size", SIZES$1),
             dropdown("align", [["start", "Left"], ["center", "Centre"], ["end", "Right"]]),
-            dropdown("line", [["none", "None"], ["below", "Below the text"], ["above", "Above the text"], ["beside", "Both sides of the text"]])
+            dropdown("line", [["none", "None"], ["beside", "Beside the text"], ["below", "Below the text"]], { helper: "Beside: the line fills the free space, on both sides of centred text or on the far side of text aligned left or right." })
           ]
         },
         ...layoutFields(false),
@@ -2202,12 +2558,12 @@ let RamsLabel = class extends Piece {
     if (!c2) return A;
     const line = c2.line ?? "none";
     const beside = line === "beside";
-    const align = beside ? "center" : c2.align ?? "start";
+    const align = c2.align ?? (beside ? "center" : "start");
     const cls = [align, c2.size ?? "small", line === "below" || line === "above" ? line : ""].filter(Boolean).join(" ");
     return b`<div class="lab ${cls}" @pointerdown=${this.press.down} @pointerup=${this.press.up} @pointerleave=${this.press.up} @click=${this.press.click}>
-      ${beside ? b`<i class="rule"></i>` : A}
+      ${beside && align !== "start" ? b`<i class="rule"></i>` : A}
       <span class="t">${c2.icon ? b`<ha-icon class="ico" .icon=${c2.icon}></ha-icon>` : A}${this.value()}${c2.unit ? b`<span class="unit">${c2.unit}</span>` : A}</span>
-      ${beside ? b`<i class="rule"></i>` : A}
+      ${beside && align !== "end" ? b`<i class="rule"></i>` : A}
     </div>`;
   }
 };
@@ -2215,15 +2571,16 @@ RamsLabel.styles = [
   tokens,
   i$3`
       :host { display: block; min-width: 0; }
-      .lab { box-sizing: border-box; height: 100%; min-height: 0; display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--_ink); }
+      .lab { box-sizing: border-box; height: 100%; min-height: 0; display: flex; align-items: center; gap: var(--_gap); min-width: 0; color: var(--_ink); }
       .lab.start { justify-content: flex-start; } .lab.center { justify-content: center; } .lab.end { justify-content: flex-end; }
       .t { display: inline-flex; align-items: baseline; gap: 3px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-transform: uppercase; letter-spacing: 0.1em; color: var(--_muted); }
       :host([signal]) .t { color: var(--_sig); }
       .ico { --mdc-icon-size: 1.1em; flex: none; align-self: center; margin-right: 6px; }
       .unit { font-size: 0.85em; letter-spacing: 0; }
-      .small .t { font-size: 11px; }
-      .medium .t { font-size: 14px; }
-      .large .t { font-size: 18px; letter-spacing: 0.06em; }
+      /* small is the size of every label and title on the other cards; medium and large follow the display's small and medium */
+      .small .t { font-size: 10px; }
+      .medium .t { font-size: 12px; }
+      .large .t { font-size: 16px; letter-spacing: 0.08em; }
       .rule { flex: 1; min-width: 12px; height: 1px; background: color-mix(in srgb, var(--_muted) 55%, transparent); }
       .lab.below, .lab.above { position: relative; }
       .lab.below::after, .lab.above::after { content: ""; position: absolute; left: 0; right: 0; height: 1px; background: color-mix(in srgb, var(--_muted) 55%, transparent); }
@@ -2258,7 +2615,7 @@ class RamsPanelEditor extends i {
       e2.stopPropagation();
       this.emit({ ...this.config, cards: e2.detail.config.cards ?? [] });
     };
-    this.helper = (s2) => s2.name === "screws" ? "A screw in each corner. The panel gets a wider margin so the pieces keep clear of them." : s2.name === "columns" ? "Inside another panel this is also the panel's width, in the parent's grid units." : s2.name === "rows" ? "Only used inside another panel: the height in the parent's grid units. Left empty, it takes what its content needs." : void 0;
+    this.helper = (s2) => s2.name === "spacing" ? "Space between pieces, in px. A panel inside another panel uses the outer panel's spacing, so its pieces stay on the same grid; with frame None it behaves as if it were not nested." : s2.name === "stretch" ? "Off: every column is as wide as half a row, so cells are square and the panel is centred. On: the columns share the full width." : s2.name === "screws" ? "A screw in each corner, not on a panel inside a panel. The panel gets a wider margin so the pieces keep clear of them." : s2.name === "columns" ? "Inside another panel this is also the panel's width, in the parent's grid units." : s2.name === "rows" ? "Only used inside another panel: the height in the parent's grid units. Left empty, it takes what its content needs." : void 0;
   }
   setConfig(config) {
     this.config = config;
@@ -2294,6 +2651,7 @@ class RamsPanelEditor extends i {
       { name: "title", selector: { text: {} } },
       { type: "grid", name: "", schema: [num$1("columns", 1, 24), num$1("spacing", 0, 24), dropdown("frame", FRAMES)] },
       { name: "screws", selector: { boolean: {} } },
+      { name: "stretch", label: "Stretch to the full width", selector: { boolean: {} } },
       {
         type: "expandable",
         name: "",
@@ -2352,7 +2710,7 @@ let RamsPanel = class extends Piece {
     this.press = new Press(this, () => this.config);
     this.needed = 1;
     this.fit = () => {
-      var _a2, _b, _c, _d, _e;
+      var _a2, _b, _c, _d, _e, _f, _g, _h;
       const plate = (_a2 = this.shadowRoot) == null ? void 0 : _a2.querySelector(".plate");
       const grid = (_b = this.shadowRoot) == null ? void 0 : _b.querySelector(".grid");
       if (!plate || !grid) return;
@@ -2360,19 +2718,38 @@ let RamsPanel = class extends Piece {
       const px = (v2) => parseFloat(v2) || 0;
       const title = ((_d = (_c = this.shadowRoot) == null ? void 0 : _c.querySelector(".title")) == null ? void 0 : _d.offsetHeight) ?? 0;
       const nested = this.isNested();
-      this.toggleAttribute("nested", nested);
-      const fixed = nested && typeof ((_e = this.config) == null ? void 0 : _e.rows) === "number";
-      this.toggleAttribute("fixed", fixed);
-      grid.classList.add("natural");
-      const natural = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth) + title + grid.offsetHeight;
-      grid.classList.remove("natural");
+      if (nested !== this.hasAttribute("nested")) {
+        this.toggleAttribute("nested", nested);
+        this.applySpacing();
+        this.requestUpdate();
+      }
       const row = px(cs.getPropertyValue("--_row")) || 56;
       const gap = px(cs.getPropertyValue("--_gap")) || 8;
-      const n3 = Math.max(1, Math.ceil((natural - 0.5 + gap) / (row + gap)));
+      const half = (row - gap) / 2;
+      const titled = title ? title + gap : 0;
+      if (nested) {
+        const halves = Math.max(1, Math.round((titled + grid.offsetHeight + gap) / (half + gap)));
+        const span2 = typeof ((_e = this.config) == null ? void 0 : _e.rows) === "number" ? this.config.rows : halves / 2;
+        this.needed = span2;
+        this.reportRows(span2);
+        const framed = (((_f = this.config) == null ? void 0 : _f.frame) ?? this.defaultFrame) !== "none";
+        const h22 = `${2 * span2 * half + (2 * span2 - 1) * gap + (framed ? gap : 0)}px`;
+        if (plate.style.minHeight !== h22) plate.style.minHeight = h22;
+        return;
+      }
+      let zoom = 1;
+      if (!((_g = this.config) == null ? void 0 : _g.stretch)) {
+        const cols = ((_h = this.config) == null ? void 0 : _h.columns) ?? 12;
+        const want = cols * (half + gap) - gap + px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth);
+        const room = this.clientWidth;
+        if (room > 0 && room < want - 0.5) zoom = room / want;
+      }
+      const z2 = zoom === 1 ? "" : String(zoom);
+      if (plate.style.zoom !== z2) plate.style.zoom = z2;
+      const natural = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth) + titled + grid.offsetHeight;
+      const n3 = Math.max(1, Math.ceil((natural * zoom - 0.5 + gap) / (row + gap)));
       this.needed = n3;
-      const span = fixed ? this.config.rows : n3;
-      this.reportRows(span);
-      const h2 = `${span * row + (span - 1) * gap}px`;
+      const h2 = `${(n3 * row + (n3 - 1) * gap) / zoom}px`;
       if (plate.style.minHeight !== h2) plate.style.minHeight = h2;
     };
     this.onRows = (e2) => {
@@ -2415,9 +2792,18 @@ let RamsPanel = class extends Piece {
   }
   /** One base radius and one gap: both come from the panel's spacing, so the corners stay concentric. */
   willUpdate(changed) {
-    var _a2;
     super.willUpdate(changed);
     if (!changed.has("config")) return;
+    this.applySpacing();
+  }
+  /** A panel inside a panel takes the outer panel's gap, so its grid continues the outer grid; only the outermost panel sets it. */
+  applySpacing() {
+    var _a2;
+    if (this.hasAttribute("nested")) {
+      this.style.removeProperty("--rams-gap");
+      this.style.removeProperty("--rams-radius");
+      return;
+    }
     const gap = ((_a2 = this.config) == null ? void 0 : _a2.spacing) ?? BASE_GAP;
     this.style.setProperty("--rams-gap", `${gap}px`);
     this.style.setProperty("--rams-radius", `${Math.max(2, BASE_RADIUS + (gap - BASE_GAP) / 2)}px`);
@@ -2438,6 +2824,7 @@ let RamsPanel = class extends Piece {
     if (grid && !this.watcher) {
       this.watcher = new ResizeObserver(this.fit);
       this.watcher.observe(grid);
+      this.watcher.observe(this);
     }
     this.fit();
   }
@@ -2456,11 +2843,13 @@ let RamsPanel = class extends Piece {
     if (!c2) return A;
     const cols = c2.columns ?? 12;
     const frame = c2.frame ?? this.defaultFrame;
-    const screws = !!c2.screws && frame !== "none";
-    return b`<div class="plate f-${frame} ${screws ? "screwed" : ""}" @rams-rows=${this.onRows} @click=${this.onClick} @pointerdown=${this.onDown} @pointerup=${this.press.up} @pointerleave=${this.press.up}>
+    const screws = !!c2.screws && frame !== "none" && !this.hasAttribute("nested");
+    const studs = !c2.stretch;
+    const centred = this.rowsSet() === void 0;
+    return b`<div class="plate f-${frame} ${screws ? "screwed" : ""} ${studs ? "studs" : ""} ${centred ? "centred" : ""}" @rams-rows=${this.onRows} @click=${this.onClick} @pointerdown=${this.onDown} @pointerup=${this.press.up} @pointerleave=${this.press.up}>
       ${screws ? b`<i class="screw tl"></i><i class="screw tr"></i><i class="screw bl"></i><i class="screw br"></i>` : A}
       ${c2.title ? b`<div class="title">${c2.title}</div>` : A}
-      <div class="grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr))">
+      <div class="grid" style="grid-template-columns: repeat(${cols}, ${studs ? "minmax(0, var(--_half))" : "minmax(0, 1fr)"})">
         ${(c2.cards ?? []).map(
       (card) => b`<hui-card
             .config=${card}
@@ -2489,14 +2878,20 @@ RamsPanel.styles = [
       .screw::after { transform: rotate(-45deg); }
       .screw.tl { top: 9px; left: 9px; } .screw.tr { top: 9px; right: 9px; } .screw.bl { bottom: 9px; left: 9px; } .screw.br { bottom: 9px; right: 9px; }
       .plate.f-none { padding: 0; border-radius: 0; }
-      .title { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); padding: 2px 2px calc(var(--_gap) - 2px); }
+      /* the title takes exactly one half row and its gap, so the grid below stays on the outer grid's lines */
+      .title { flex: none; box-sizing: border-box; height: calc((var(--_row) - var(--_gap)) / 2); margin-bottom: var(--_gap); padding: 0; display: flex; align-items: center; font-size: 10px; line-height: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); }
+      /* square studs: the panel is as wide as its columns and sits centred; on a screen too narrow the columns shrink */
+      .plate.studs { width: max-content; margin-inline: auto; }
+      /* height left to the content (auto): the pieces sit in the middle of the plate; a height you set leaves the space below */
+      .plate.centred .grid { margin-block: auto; }
+      /* the title travels with the pieces, so it stays directly above them */
+      .plate.centred .title { margin-top: auto; }
+      .plate.centred .title + .grid { margin-top: 0; }
       /* the grid counts in half rows: two of them and the gap between make one row, so a label (half a row) and a whole row line up */
       .grid { --_half: calc((var(--_row) - var(--_gap)) / 2); display: grid; gap: var(--_gap); grid-auto-rows: var(--_half); }
-      /* Inside another panel the cell is a whole number of outer rows: the rows share the spare height instead of leaving a blank strip */
-      :host([nested]) .grid { flex: 1; grid-auto-rows: minmax(var(--_half), 1fr); }
-      :host([nested]) .grid.natural { flex: none; grid-auto-rows: var(--_half); }
-      /* a nested panel with rows set is exactly that many rows, like any piece next to it: its own rows share what is left */
-      :host([nested][fixed]) .grid { grid-auto-rows: minmax(0, 1fr); }
+      /* A panel inside a panel draws its frame in the surrounding gap, so its grid continues the outer grid's lines. */
+      :host([nested]) .plate { width: auto; max-width: none; margin: calc(var(--_gap) / -2); padding: calc(var(--_gap) / 2 - 1px); height: calc(100% + var(--_gap)); border-radius: calc(var(--_radius) + var(--_gap) / 2); }
+      :host([nested]) .plate.f-none { margin: 0; padding: 0; height: 100%; }
       hui-card { min-width: 0; }
     `
 ];
@@ -2555,7 +2950,8 @@ let RamsRuler = class extends Piece {
         { name: "entity", selector: { entity: {} } },
         { name: "entities", selector: { entity: { multiple: true } } },
         { name: "attribute", selector: { attribute: {} }, context: { filter_entity: "entity" } },
-        { name: "target_entity", selector: { entity: {} } },
+        { name: "setpoint", selector: { entity: {} } },
+        num$1("setpoint_value", void 0, void 0, { step: "any" }),
         { name: "interactive", selector: { boolean: {} } },
         {
           type: "grid",
@@ -2575,8 +2971,7 @@ let RamsRuler = class extends Piece {
           name: "",
           schema: [
             dropdown("orientation", [["horizontal", "Horizontal"], ["vertical", "Vertical"]]),
-            dropdown("title_position", [["above", "Above"], ["below", "Below"], ["left", "Left"], ["right", "Right"]]),
-            dropdown("align", [["start", "Left"], ["center", "Centre"], ["end", "Right"]])
+            dropdown("title_position", [["below", "Below"], ["above", "Above"], ["left", "Left"], ["right", "Right"]])
           ]
         },
         { name: "number", selector: { boolean: {} } },
@@ -2623,6 +3018,39 @@ let RamsRuler = class extends Piece {
     const s2 = Number.isInteger(v2) ? String(v2) : String(Math.round(v2 * 100) / 100);
     return `${v2 > 0 && ((_a2 = this.config) == null ? void 0 : _a2.centre) ? "+" : ""}${s2}${((_b = this.config) == null ? void 0 : _b.unit) ?? ""}`;
   }
+  firstUpdated() {
+    this.ro = new ResizeObserver(() => this.measure());
+    this.ro.observe(this);
+  }
+  updated() {
+    this.measure();
+  }
+  disconnectedCallback() {
+    var _a2;
+    super.disconnectedCallback();
+    (_a2 = this.ro) == null ? void 0 : _a2.disconnect();
+  }
+  /** The scale with its labels and reading is the object: centred in the cell, the title attached to it by the cell rules. */
+  measure() {
+    var _a2;
+    const c2 = this.config;
+    const el = this.renderRoot.querySelector(".cell");
+    if (!c2 || !el) return;
+    const wrap = this.renderRoot.querySelector(".wrap");
+    const probe = this.renderRoot.querySelector(".probe");
+    const gap = parseFloat(getComputedStyle(this).getPropertyValue("--_gap")) || 8;
+    const title = ((_a2 = c2.title) == null ? void 0 : _a2.trim()) ? c2.title_position ?? "below" : void 0;
+    const next = layoutCell({
+      width: el.clientWidth,
+      height: el.clientHeight,
+      gap,
+      shape: "fill",
+      text: title,
+      textWidth: probe ? Math.ceil(probe.getBoundingClientRect().width) + 2 : 0,
+      objectHeight: c2.orientation === "vertical" ? void 0 : wrap == null ? void 0 : wrap.offsetHeight
+    });
+    if (JSON.stringify(next) !== JSON.stringify(this.cell)) this.cell = next;
+  }
   render() {
     var _a2;
     const c2 = this.config;
@@ -2630,43 +3058,52 @@ let RamsRuler = class extends Piece {
     const { min, max } = this.range();
     const value = this.drag ?? (this.all().length ? readNumber(this.hass, this.lead(), c2.attribute) : c2.value);
     const f2 = this.frac(value, min, max);
-    const tf = this.frac(readNumber(this.hass, c2.target_entity, c2.target_attribute), min, max);
-    const span = max - min;
-    const steps = c2.interval && c2.interval > 0 && span > 0 ? Math.min(200, Math.max(1, Math.round(span / c2.interval))) : 20;
+    const sp = c2.setpoint ? readNumber(this.hass, c2.setpoint) : c2.target_entity ? readNumber(this.hass, c2.target_entity, c2.target_attribute) : c2.setpoint_value;
+    const tf = this.frac(sp, min, max);
+    const span2 = max - min;
+    const steps = c2.interval && c2.interval > 0 && span2 > 0 ? Math.min(200, Math.max(1, Math.round(span2 / c2.interval))) : 20;
     const ticks = Array.from({ length: steps + 1 }, (_2, i2) => i2 / steps);
-    const isMajor = (t2) => c2.major && c2.major > 0 ? Math.abs(Math.round(t2 * span / c2.major) * c2.major - t2 * span) < span * 1e-6 || t2 === 0 || t2 === 1 : t2 === 0 || t2 === 0.5 || t2 === 1;
-    const vertical = c2.orientation === "vertical";
+    const isMajor = (t2) => c2.major && c2.major > 0 ? Math.abs(Math.round(t2 * span2 / c2.major) * c2.major - t2 * span2) < span2 * 1e-6 || t2 === 0 || t2 === 1 : t2 === 0 || t2 === 0.5 || t2 === 1;
+    const vertical2 = c2.orientation === "vertical";
     const pct = (x2) => `${x2 * 100}%`;
-    const at2 = (x2) => `${vertical ? "bottom" : "left"}:${pct(x2)}`;
-    const bar = f2 === void 0 || !c2.centre ? A : b`<div class="bar" style="${at2(Math.min(f2, 0.5))};${vertical ? "height" : "width"}:${pct(Math.abs(f2 - 0.5))}"></div>`;
+    const at2 = (x2) => `${vertical2 ? "bottom" : "left"}:${pct(x2)}`;
+    const bar = f2 === void 0 || !c2.centre ? A : b`<div class="bar" style="${at2(Math.min(f2, 0.5))};${vertical2 ? "height" : "width"}:${pct(Math.abs(f2 - 0.5))}"></div>`;
     const title = ((_a2 = c2.title) == null ? void 0 : _a2.trim()) ?? "";
-    const ruler = b`<div class="wrap ${vertical ? "v" : ""}">
+    const below = vertical2 ? 0 : (c2.labels ? 16 : 0) + (c2.number ? 16 : 0);
+    const ruler = b`<div class="wrap ${vertical2 ? "v" : ""}" style=${below ? `padding-top:${below}px` : ""}>
       <div class="track ${c2.interactive ? "interactive" : ""}" @pointerdown=${this.onDown} @pointermove=${this.onMove} @pointerup=${this.onUp} @pointercancel=${this.onCancel}>
         <div class="line"></div>
         ${ticks.map((t2) => b`<div class="tick ${isMajor(t2) ? "major" : ""}" style="${at2(t2)}"></div>`)}
         ${bar}
-        ${tf === void 0 ? A : b`<div class="target" style="${at2(tf)}"></div>`}
+        ${tf === void 0 ? A : b`<div class="sp" style="${at2(tf)}"></div>`}
         ${f2 === void 0 || c2.centre ? A : b`<div class="pointer" style="${at2(f2)}"></div>`}
       </div>
-      ${c2.number && value !== void 0 ? b`<div class="num ${c2.align ?? "center"}">${value > 0 && c2.centre ? "+" : ""}${shownNumber(this.hass, this.lead(), c2.attribute, value, this.drag !== void 0)}${c2.unit ?? ""}</div>` : A}
       ${c2.labels ? b`<div class="labels"><span>${this.fmt(min)}</span>${c2.centre ? b`<span>${this.fmt(0)}</span>` : A}<span>${this.fmt(max)}</span></div>` : A}
+      ${c2.number && value !== void 0 ? b`<div class="num"><span>${value > 0 && c2.centre ? "+" : ""}${shownNumber(this.hass, this.lead(), c2.attribute, value, this.drag !== void 0)}</span>${c2.unit ? b`<span class="unit">${c2.unit}</span>` : A}</div>` : A}
     </div>`;
-    return title ? b`<div class="t ${c2.title_position ?? "below"}"><span class="outer">${title}</span>${ruler}</div>` : ruler;
+    const L2 = this.cell;
+    const box = (r2) => `left:${r2.x}px; top:${r2.y}px; width:${r2.w}px; height:${r2.h}px`;
+    const objStyle = L2 ? vertical2 ? box(L2.key) : `left:${L2.key.x}px; top:${L2.key.y}px; width:${L2.key.w}px` : "left:0; top:0; right:0; visibility:hidden";
+    return b`<div class="cell">
+      ${title ? b`<span class="probe">${title}</span>` : A}
+      ${title && (L2 == null ? void 0 : L2.text) ? b`<span class="outer ${L2.text.align}" style=${box(L2.text)}>${title}</span>` : A}
+      <div class="obj" style=${objStyle}>${ruler}</div>
+    </div>`;
   }
 };
 RamsRuler.styles = [
   tokens,
   i$3`
       :host { display: block; height: 100%; min-width: 0; }
-      .t { height: 100%; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-      .t.below { flex-direction: column-reverse; }
-      .t.left { flex-direction: row; align-items: center; } .t.right { flex-direction: row-reverse; align-items: center; }
-      .t > .wrap { flex: 1; min-width: 0; min-height: 0; }
-      .outer { flex: none; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .left .outer, .right .outer { max-width: 40%; }
-      .num { font-size: 12px; color: var(--_ink); line-height: 1.1; }
-      .num.start { text-align: left; } .num.center { text-align: center; } .num.end { text-align: right; }
-      .wrap { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 0 2px; }
+      .cell { position: relative; height: 100%; min-height: var(--_min, var(--_row)); }
+      .obj { position: absolute; display: flex; flex-direction: column; justify-content: center; }
+      .outer { position: absolute; height: 12px; line-height: 12px; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .outer.left { text-align: left; } .outer.right { text-align: right; } .outer.center { text-align: center; }
+      .probe { position: absolute; visibility: hidden; white-space: nowrap; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
+      /* the reading, centred under the scale; the unit as on the display */
+      .num { display: flex; justify-content: center; align-items: baseline; gap: 3px; font-size: 12px; line-height: 12px; color: var(--_ink); }
+      .num .unit { font-size: 11px; color: var(--_muted); }
+      .wrap { box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 0 2px; }
       .track { position: relative; height: 24px; touch-action: none; }
       .track.interactive { cursor: pointer; }
       .line { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--_muted); }
@@ -2674,23 +3111,30 @@ RamsRuler.styles = [
       .tick.major { height: 12px; }
       .bar { position: absolute; top: 50%; height: 4px; transform: translateY(-50%); background: var(--_ink); }
       .pointer { position: absolute; top: 2px; bottom: 2px; width: 3px; margin-left: -1.5px; background: var(--_red); }
-      .target { position: absolute; top: 0; height: 8px; width: 3px; margin-left: -1.5px; background: var(--_honey, var(--_muted)); }
-      .labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--_muted); }
+      /* the setpoint: the dial's dark triangle, above the scale and pointing at it */
+      .sp { position: absolute; top: 0; width: 0; height: 0; margin-left: -5px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid var(--_ink); }
+      .labels { display: flex; justify-content: space-between; font-size: 10px; line-height: 12px; color: var(--_muted); }
       /* vertical: the same scale turned up, lowest value at the bottom */
-      .wrap.v { flex-direction: row; align-items: stretch; justify-content: center; gap: 6px; }
+      /* vertical: scale and end labels side by side, the reading centred under them */
+      .wrap.v { display: grid; grid-template-columns: auto auto; grid-template-rows: minmax(0, 1fr) auto; justify-content: center; column-gap: 6px; row-gap: 4px; height: 100%; }
+      .v .num { grid-column: 1 / -1; }
+      .v .track { height: auto; }
       .v .track { width: 24px; height: auto; flex: none; }
       .v .line { left: 50%; right: auto; top: 0; bottom: 0; width: 1px; height: auto; }
       .v .tick { left: 50%; top: auto; width: 6px; height: 1px; transform: translateX(-50%); }
       .v .tick.major { width: 12px; height: 1px; }
       .v .bar { left: 50%; top: auto; width: 4px; height: auto; transform: translateX(-50%); }
       .v .pointer { left: 2px; right: 2px; top: auto; width: auto; height: 3px; margin: 0 0 -1.5px 0; }
-      .v .target { left: 0; top: auto; width: 8px; height: 3px; margin: 0 0 -1.5px 0; }
+      .v .sp { left: 0; top: auto; margin: 0 0 -5px 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 7px solid var(--_ink); border-right: 0; }
       .v .labels { flex-direction: column-reverse; align-items: flex-start; }
     `
 ];
 __decorateClass$6([
   r()
 ], RamsRuler.prototype, "drag", 2);
+__decorateClass$6([
+  r()
+], RamsRuler.prototype, "cell", 2);
 RamsRuler = __decorateClass$6([
   t("rams-ruler")
 ], RamsRuler);
@@ -2707,6 +3151,7 @@ let RamsArtwork = class extends Piece {
   constructor() {
     super(...arguments);
     this.defaultFrame = "raised";
+    this.hostFrame = false;
     this.honourRows = true;
     this.onTap = () => {
       if (this.config) fireAction(this, this.config, "tap");
@@ -2752,7 +3197,7 @@ let RamsArtwork = class extends Piece {
     this.fit();
   }
   fit() {
-    if (this.config && typeof this.config.rows !== "number") this.reportRows(this.rowsFor(this.offsetWidth / (RATIO[this.config.proportion ?? "square"] ?? 1)));
+    if (this.config && typeof this.config.rows !== "number") this.reportRows(this.rowsFor(this.offsetWidth / (RATIO[this.config.proportion ?? "square"] ?? 1) + (this.config.caption ? 16 : 0)));
   }
   /** One transport key: a Rams wide key that runs a media_player service on the entity. Pressed while the player plays, when it is the play key. */
   key(icon, title, service, lit = false) {
@@ -2778,27 +3223,32 @@ let RamsArtwork = class extends Piece {
     const picture = c2.entity && ((_b = (_a2 = this.hass) == null ? void 0 : _a2.states[c2.entity]) == null ? void 0 : _b.attributes.entity_picture) || c2.image || "";
     const playing = ((_d = (_c = this.hass) == null ? void 0 : _c.states[c2.playing_entity ?? c2.entity ?? ""]) == null ? void 0 : _d.state) === "playing";
     const stream = c2.live && ((_e = c2.entity) == null ? void 0 : _e.startsWith("camera.")) && picture ? picture.replace("/camera_proxy/", "/camera_proxy_stream/") : "";
-    return b`<div class="art ${c2.screen ? "screen" : ""}" style=${picture && !stream ? `background-image:url('${picture}')` : ""} @click=${this.onTap}>
+    const frame = c2.frame ?? this.defaultFrame;
+    return b`<div class="aw"><div class="art ${c2.screen ? "screen" : ""} ${frame === "none" ? "" : `face ${frame}`}" style=${picture && !stream ? `background-image:url('${picture}')` : ""} @click=${this.onTap}>
       ${stream ? b`<img src=${stream} alt="" />` : A}
-      ${c2.caption ? b`<span class="cap">${c2.caption}</span>` : A}
       ${playing ? b`<span class="led"></span>` : A}
       ${c2.controls ? b`<div class="ctl" @click=${(e2) => e2.stopPropagation()}>
         ${this.key("mdi:skip-previous", "Previous", "media_previous_track")}
         ${this.key(playing ? "mdi:pause" : "mdi:play", playing ? "Pause" : "Play", "media_play_pause", true)}
         ${this.key("mdi:skip-next", "Next", "media_next_track")}
       </div>` : A}
-    </div>`;
+    </div>${c2.caption ? b`<span class="cap">${c2.caption}</span>` : A}</div>`;
   }
 };
 RamsArtwork.styles = [
   tokens,
+  faceStyles,
   i$3`
       :host { --_fpad: 0px; overflow: hidden; }
       .art { position: relative; box-sizing: border-box; height: 100%; min-height: var(--_min, 0px); background: var(--_field) center / cover no-repeat; cursor: pointer; }
       .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
       .art.screen { border: 9px solid var(--_bezel); border-radius: 22px / 18px; background-color: #8a9a88; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 0 18px rgba(0, 0, 0, 0.45); overflow: hidden; }
       .art.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 12px / 10px; background: linear-gradient(160deg, rgba(150, 175, 150, 0.28), rgba(90, 110, 95, 0.22)); mix-blend-mode: multiply; box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.4); }
-      .cap { position: absolute; left: 6px; bottom: 6px; padding: 2px 5px; border-radius: 2px; font-size: 11px; background: var(--_cap); color: var(--_ink); }
+      /* the caption is a label like any other: a 16 px band under the picture, centred */
+      .aw { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+      .aw > .art { flex: 1; min-height: 0; height: auto; }
+      .art.face { padding: 0; background-position: center; background-size: cover; background-repeat: no-repeat; }
+      .cap { flex: none; display: block; box-sizing: border-box; height: 16px; padding-top: 4px; line-height: 12px; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; text-align: center; color: var(--_muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       /* the transport keys are the Rams wide keys, on the picture */
       .ctl { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; gap: 8px; justify-content: center; }
       .ctl > span { flex: 1; max-width: 96px; height: 30px; display: block; }
@@ -2887,6 +3337,7 @@ let RamsClock = class extends Piece {
     return b`<div class="wrap ${pos}">
       ${pos ? b`<span class="outer">${c2.title}</span>` : A}
       <div class="face ${frame === "none" ? "" : frame}">${dial}${led}</div>
+      ${pos === "above" || pos === "below" ? b`<span class="outer ghost" aria-hidden="true">${c2.title}</span>` : A}
     </div>`;
   }
 };
@@ -3123,10 +3574,12 @@ RamsList.styles = [
       :host([size="large"]) { --sz: 18px; }
       /* the side padding keeps a lit lamp's glow inside the clipped area */
       .list { display: flex; flex-direction: column; height: 100%; overflow: hidden; padding: 0 6px; margin: 0 -6px; font-size: var(--sz); }
-      .title { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); padding: 2px 0 6px; flex: none; }
+      /* the title takes one half row and its gap; every row takes the same pitch (half a row and a gap, 32 px), with or without keys, so rows line up with the grid beside the list */
+      .title { box-sizing: border-box; height: calc((var(--_row) - var(--_gap)) / 2); margin-bottom: var(--_gap); display: flex; align-items: center; font-size: 10px; line-height: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); flex: none; }
       /* a column of values only: its title sits over the numbers */
       .list.valonly .title { text-align: right; }
-      .row { display: flex; align-items: center; gap: var(--_gap); box-sizing: border-box; padding: 6px 0; cursor: pointer; flex: none; }
+      .row { display: flex; align-items: center; gap: var(--_gap); box-sizing: border-box; height: calc((var(--_row) + var(--_gap)) / 2); padding: 0; cursor: pointer; flex: none; }
+      .list.valonly .title { justify-content: flex-end; }
       .dot.spacer, .lamp.spacer { background: none; box-shadow: none; }
       .lamp { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--_lens); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35); }
       .lamp.on { background: var(--l); box-shadow: 0 0 max(var(--_glow), 5px) 1px color-mix(in srgb, var(--l) 85%, transparent), inset 0 0 2px rgba(255, 255, 255, 0.6); }
@@ -3434,7 +3887,7 @@ const MARK_OUT = 4;
 const POINTER = 10;
 const MARK_IN = 14;
 const NUMBER_H = 28;
-const TITLE_H = 17;
+const TITLE_H = 16;
 const END_GAP = 8;
 let RamsDial = class extends Piece {
   constructor() {
@@ -3484,6 +3937,7 @@ let RamsDial = class extends Piece {
         { name: "entities", selector: { entity: { multiple: true } } },
         { name: "attribute", selector: { attribute: {} }, context: { filter_entity: "entity" } },
         { name: "setpoint", selector: { entity: {} } },
+        num$1("setpoint_value", void 0, void 0, { step: "any" }),
         { name: "interactive", selector: { boolean: {} } },
         {
           type: "grid",
@@ -3504,8 +3958,8 @@ let RamsDial = class extends Piece {
             num$1("start_angle", -360, 360, { step: 5 }),
             num$1("end_angle", -360, 360, { step: 5 }),
             dropdown("show", [["all", "Scale and number"], ["none", "Scale only"]]),
-            dropdown("title_position", [["inside", "Inside"], ["above", "Above"], ["below", "Below"], ["left", "Left"], ["right", "Right"]]),
-            dropdown("align", [["start", "Below, left"], ["center", "Below"], ["end", "Below, right"], ["inside", "Centre of the gauge"]], { label: "Number position" })
+            dropdown("title_position", [["below", "Below"], ["above", "Above"], ["left", "Left"], ["right", "Right"], ["inside", "Inside the arc"]]),
+            dropdown("align", [["center", "Below the arc"], ["inside", "Centre of the gauge"]], { label: "Number position" })
           ]
         },
         ...layoutFields(),
@@ -3561,7 +4015,7 @@ let RamsDial = class extends Piece {
   }
   /** The bounding box of everything drawn at radius r: the arc, the marks, the end numbers, an inside title. */
   bounds(r2) {
-    var _a2;
+    var _a2, _b;
     const [a0, a1] = this.angles();
     const { min, max } = this.range();
     const fs = this.endSize(r2);
@@ -3569,7 +4023,7 @@ let RamsDial = class extends Piece {
     const angles = [a0, a1];
     for (let a2 = Math.ceil(a0 / 90) * 90; a2 < a1; a2 += 90) angles.push(a2);
     for (let a2 = a0; a2 < a1; a2 += 5) angles.push(a2);
-    const out = ((_a2 = this.config) == null ? void 0 : _a2.setpoint) ? POINTER + 1 : MARK_OUT;
+    const out = ((_a2 = this.config) == null ? void 0 : _a2.setpoint) || typeof ((_b = this.config) == null ? void 0 : _b.setpoint_value) === "number" ? POINTER + 1 : MARK_OUT;
     for (const a2 of angles) {
       pts.push(at(a2, r2 + out), at(a2, r2 - MAJOR));
     }
@@ -3632,11 +4086,11 @@ let RamsDial = class extends Piece {
     const height = Math.ceil(by1 - by0) + 4;
     const vx = (bx0 + bx1) / 2 - w2 / 2, vy = by0 - 2;
     this.origin = [vx, vy];
-    const span = max - min;
-    const frac = (v2) => (v2 - min) / span;
-    const count = Math.min(100, Math.max(1, Math.round(span / step)));
+    const span2 = max - min;
+    const frac = (v2) => (v2 - min) / span2;
+    const count = Math.min(100, Math.max(1, Math.round(span2 / step)));
     const majors = [0, 1];
-    if (c2.major && c2.major > 0) for (let v2 = min + c2.major; v2 < max - span * 1e-6; v2 += c2.major) majors.push(frac(v2));
+    if (c2.major && c2.major > 0) for (let v2 = min + c2.major; v2 < max - span2 * 1e-6; v2 += c2.major) majors.push(frac(v2));
     const isMajor = (f22) => majors.some((m2) => Math.abs(m2 - f22) < 1e-6);
     const minors = Array.from({ length: count + 1 }, (_2, i2) => i2 / count).filter((f22) => !isMajor(f22));
     const tick = (f22, len, cls) => {
@@ -3654,7 +4108,7 @@ let RamsDial = class extends Piece {
     };
     const top = Math.min(...[a0, a1, ...[...Array(4).keys()].map((k2) => k2 * 90).filter((a2) => a2 > a0 && a2 < a1)].map((a2) => at(a2, r2 + MARK_OUT)[1]));
     const f2 = value === void 0 ? void 0 : Math.min(1, Math.max(0, frac(value)));
-    const sp = c2.setpoint ? readNumber(this.hass, c2.setpoint) : void 0;
+    const sp = c2.setpoint ? readNumber(this.hass, c2.setpoint) : c2.setpoint_value;
     const pointer = (v2) => {
       const a2 = a0 + Math.min(1, Math.max(0, frac(v2))) * (a1 - a0);
       const t2 = [Math.cos(rad(a2)), Math.sin(rad(a2))];
@@ -3731,10 +4185,12 @@ let RamsDial = class extends Piece {
     const pos = c2.title_position ?? "below";
     const stacked = !this.inside() && !!this.text() && (pos === "below" || pos === "above");
     const title = stacked ? b`<div class="outer vt ${pos}">${this.text()}</div>` : A;
+    const above = stacked && pos === "above" ? TITLE_H : 0;
+    const below = (stacked && pos === "below" ? TITLE_H : 0) + (showNumber && !centred ? NUMBER_H + 4 : 0);
     const dial = b`<div class="dial"><div class="room">
       ${pos === "above" ? title : A}
-      ${ready ? this.scale(w2, Math.max(20, h2 - 8 - (stacked ? TITLE_H : 0) - (showNumber && !centred ? NUMBER_H + 4 : 0)), value, centred ? shown : void 0).svg : A}
-      ${ready && showNumber && !centred ? b`<div class="num ${c2.align ?? "center"}">${shown}${c2.unit ? b`<small>${c2.unit}</small>` : A}</div>` : A}
+      ${ready ? this.scale(w2, Math.max(20, h2 - 8 - above - below), value, centred ? shown : void 0).svg : A}
+      ${ready && showNumber && !centred ? b`<div class="num center">${shown}${c2.unit ? b`<small>${c2.unit}</small>` : A}</div>` : A}
       ${pos === "below" ? title : A}
     </div></div>`;
     const outside = !this.inside() && !!this.text() && !stacked;
@@ -3750,7 +4206,8 @@ RamsDial.styles = [
       :host([frame="black"]) { background: var(--_led-bg); color: var(--_led-ink); --_ink: var(--_led-ink); --_muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); }
       :host([frame="recessed"]) { background: var(--_lcd-bg); color: var(--_lcd-ink); --_ink: var(--_lcd-ink); --_muted: var(--_lcd-muted); }
       .dial { height: 100%; min-height: max(72px, var(--_min, 0px)); display: flex; flex-direction: column; }
-      .room { box-sizing: border-box; flex: 1; min-height: 0; padding: 4px 0; display: flex; flex-direction: column; justify-content: flex-start; overflow: hidden; }
+      .room { box-sizing: border-box; flex: 1; min-height: 0; padding: 4px 0; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+      .spacer { flex: none; }
       svg { display: block; flex: none; width: 100%; touch-action: none; }
       .face { display: block; }
       .arc { fill: none; stroke: var(--_muted); stroke-width: 1.5; }
@@ -3760,7 +4217,7 @@ RamsDial.styles = [
       .mark { stroke: var(--_red); stroke-width: 3.5; stroke-linecap: butt; }
       .unit, .lab, .end { fill: var(--_muted); letter-spacing: 0.1em; text-transform: uppercase; }
       .lab { font-size: 10px; text-anchor: middle; }
-      .vt { flex: none; height: 12px; line-height: 12px; } .vt.below { margin-top: 5px; } .vt.above { margin-bottom: 5px; }
+      .vt { flex: none; height: 12px; line-height: 12px; } .vt.below { margin-top: 4px; } .vt.above { margin-bottom: 4px; }
       .cnum { fill: var(--_ink); }
       .cunit { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; fill: var(--_muted); }
       .num { flex: none; box-sizing: border-box; height: ${NUMBER_H}px; margin-top: 4px; padding: 0 2px; display: flex; align-items: baseline; justify-content: center; gap: 3px; font-size: 24px; line-height: ${NUMBER_H}px; color: var(--_ink); }
@@ -3778,7 +4235,7 @@ __decorateClass([
 RamsDial = __decorateClass([
   t("rams-dial")
 ], RamsDial);
-console.info(`%c RAMS CARDS %c built ${"2026-11-25 11:23 UTC"}`, "background:#261201;color:#fff", "");
+console.info(`%c RAMS CARDS %c built ${"2026-11-28 19:17 UTC"}`, "background:#261201;color:#fff", "");
 const w = window;
 w.customCards = w.customCards ?? [];
 w.customCards.push(

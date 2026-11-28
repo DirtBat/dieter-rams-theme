@@ -4,6 +4,7 @@ import { Piece } from "../shared/piece";
 import "./button";
 import { fireAction } from "../shared/actions";
 import { tokens } from "../shared/styles";
+import { faceStyles } from "../shared/face";
 import { actionFields, computeLabel, computeHelper, dropdown, layoutFields } from "../shared/form";
 import { pick } from "../shared/stub";
 import type { Hass, PieceConfig } from "../shared/types";
@@ -31,16 +32,23 @@ const RATIO: Record<string, number> = { square: 1, "4:3": 4 / 3, "3:2": 3 / 2, "
 @customElement("rams-artwork")
 export class RamsArtwork extends Piece<ArtworkConfig> {
   protected defaultFrame = "raised" as const;
+  /** The frame goes round the picture only; the caption is a label under it. */
+  protected hostFrame = false;
   protected honourRows = true;
   static styles = [
     tokens,
+    faceStyles,
     css`
       :host { --_fpad: 0px; overflow: hidden; }
       .art { position: relative; box-sizing: border-box; height: 100%; min-height: var(--_min, 0px); background: var(--_field) center / cover no-repeat; cursor: pointer; }
       .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
       .art.screen { border: 9px solid var(--_bezel); border-radius: 22px / 18px; background-color: #8a9a88; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 0 18px rgba(0, 0, 0, 0.45); overflow: hidden; }
       .art.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 12px / 10px; background: linear-gradient(160deg, rgba(150, 175, 150, 0.28), rgba(90, 110, 95, 0.22)); mix-blend-mode: multiply; box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.4); }
-      .cap { position: absolute; left: 6px; bottom: 6px; padding: 2px 5px; border-radius: 2px; font-size: 11px; background: var(--_cap); color: var(--_ink); }
+      /* the caption is a label like any other: a 16 px band under the picture, centred */
+      .aw { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+      .aw > .art { flex: 1; min-height: 0; height: auto; }
+      .art.face { padding: 0; background-position: center; background-size: cover; background-repeat: no-repeat; }
+      .cap { flex: none; display: block; box-sizing: border-box; height: 16px; padding-top: 4px; line-height: 12px; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; text-align: center; color: var(--_muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       /* the transport keys are the Rams wide keys, on the picture */
       .ctl { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; gap: 8px; justify-content: center; }
       .ctl > span { flex: 1; max-width: 96px; height: 30px; display: block; }
@@ -96,7 +104,7 @@ export class RamsArtwork extends Piece<ArtworkConfig> {
     this.fit();
   }
   private fit(): void {
-    if (this.config && typeof this.config.rows !== "number") this.reportRows(this.rowsFor(this.offsetWidth / (RATIO[this.config.proportion ?? "square"] ?? 1)));
+    if (this.config && typeof this.config.rows !== "number") this.reportRows(this.rowsFor(this.offsetWidth / (RATIO[this.config.proportion ?? "square"] ?? 1) + (this.config.caption ? 16 : 0)));
   }
 
   /** One transport key: a Rams wide key that runs a media_player service on the entity. Pressed while the player plays, when it is the play key. */
@@ -122,15 +130,15 @@ export class RamsArtwork extends Piece<ArtworkConfig> {
     const picture = (c.entity && (this.hass?.states[c.entity]?.attributes.entity_picture as string | undefined)) || c.image || "";
     const playing = this.hass?.states[c.playing_entity ?? c.entity ?? ""]?.state === "playing";
     const stream = c.live && c.entity?.startsWith("camera.") && picture ? picture.replace("/camera_proxy/", "/camera_proxy_stream/") : "";
-    return html`<div class="art ${c.screen ? "screen" : ""}" style=${picture && !stream ? `background-image:url('${picture}')` : ""} @click=${this.onTap}>
+    const frame = c.frame ?? this.defaultFrame;
+    return html`<div class="aw"><div class="art ${c.screen ? "screen" : ""} ${frame === "none" ? "" : `face ${frame}`}" style=${picture && !stream ? `background-image:url('${picture}')` : ""} @click=${this.onTap}>
       ${stream ? html`<img src=${stream} alt="" />` : nothing}
-      ${c.caption ? html`<span class="cap">${c.caption}</span>` : nothing}
       ${playing ? html`<span class="led"></span>` : nothing}
       ${c.controls ? html`<div class="ctl" @click=${(e: Event) => e.stopPropagation()}>
         ${this.key("mdi:skip-previous", "Previous", "media_previous_track")}
         ${this.key(playing ? "mdi:pause" : "mdi:play", playing ? "Pause" : "Play", "media_play_pause", true)}
         ${this.key("mdi:skip-next", "Next", "media_next_track")}
       </div>` : nothing}
-    </div>`;
+    </div>${c.caption ? html`<span class="cap">${c.caption}</span>` : nothing}</div>`;
   }
 }

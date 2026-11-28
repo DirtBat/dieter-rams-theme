@@ -1,5 +1,5 @@
-import { css, html, nothing, svg, type TemplateResult } from "lit";
-import { customElement } from "lit/decorators.js";
+import { css, html, nothing, svg, type TemplateResult, type PropertyValues } from "lit";
+import { customElement, state } from "lit/decorators.js";
 import { Piece } from "../shared/piece";
 import { formEditor } from "../shared/form-editor";
 import { tokens } from "../shared/styles";
@@ -72,10 +72,13 @@ export class RamsSelector extends Piece<SelectorConfig> {
       /* a flex column, so the card fills the height its rows give it even where the host's own height is not known (sections view) */
       :host { display: flex; flex-direction: column; }
       .wrap { flex: 1; }
-      /* a horizontal lever and its title sit together at the top of the cell; a vertical one takes the cell's height */
-      .wrap { justify-content: flex-start; }
+      /* the lever (with its mirrored bands) sits in the middle of the cell, so the slot is on the cell's centre line; a vertical one takes the cell's height */
+      .wrap { justify-content: center; }
       .face.h { flex: none; }
       .wrap.left .face.h, .wrap.right .face.h { flex: 1; }
+      .ghost { visibility: hidden; pointer-events: none; }
+      .ctl.h > .ghost { width: 100%; }
+      .ctl.v > .ghost { flex: none; display: flex; }
       .face { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 0; overflow: visible; }
       .ctl { box-sizing: border-box; min-width: 0; display: flex; gap: 4px; }
       .ctl.h { flex-direction: column; width: 100%; max-width: calc(var(--n) * 110px); }
@@ -101,7 +104,9 @@ export class RamsSelector extends Piece<SelectorConfig> {
       .face.k { flex: 1; align-self: stretch; min-height: 0; }
       .kslot { flex: 1; min-height: 0; align-self: stretch; position: relative; }
       .knobbox { position: absolute; left: 50%; top: 50%; width: var(--_K, var(--S)); height: var(--_K, var(--S)); transform: translate(calc(-50% + var(--_dx, 0px)), calc(-50% + var(--_dy, 0px))); container-type: size; }
-      .knobbox .lab { font-size: min(calc(var(--fs) * 1.4), max(7px, calc(var(--lf, 8.6) * 1cqmin))); }
+      /* stop labels are 10 px capitals like every label; only the knob itself follows Size */
+      .knobbox .lab { font-size: 10px; }
+      .klamp { position: absolute; left: 50%; top: calc(50% + var(--ly) * 100cqmin); transform: translate(-50%, -50%); }
       .knobbox .ico { --mdc-icon-size: max(var(--ico), 14cqmin); width: max(var(--ico), 14cqmin); height: max(var(--ico), 14cqmin); }
       .knobbox .lamp.sm { width: max(8px, 6cqmin); height: max(8px, 6cqmin); }
       /* round cap: spun metal with a sheen that stays put while the red dot turns; the shadow falls the same way whatever the position */
@@ -145,7 +150,7 @@ export class RamsSelector extends Piece<SelectorConfig> {
       .h .labels { grid-template-columns: repeat(var(--n), 1fr); width: 100%; }
       .v .labels { grid-template-rows: repeat(var(--n), 1fr); flex: none; width: max-content; max-width: 70%; }
       /* from the slot outward: line, lamp, icon, text. The lamp and icon sit in lanes of their own, so they line up whatever the text. */
-      .lab { all: unset; box-sizing: border-box; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 0 1px; cursor: pointer; font-size: var(--fs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--_muted); -webkit-tap-highlight-color: transparent; }
+      .lab { all: unset; box-sizing: border-box; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 0 1px; cursor: pointer; font-size: 10px; line-height: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); -webkit-tap-highlight-color: transparent; }
       .lab.on { color: var(--_ink); }
       .lab span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .h .lab { flex-direction: column; justify-content: center; gap: 3px; }
@@ -166,7 +171,7 @@ export class RamsSelector extends Piece<SelectorConfig> {
       .v .lane { width: 8px; }
       .ico { --mdc-icon-size: var(--ico); flex: none; display: inline-flex; width: var(--ico); height: var(--ico); }
       .lamp.sm { width: 8px; height: 8px; }
-      .lamp { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--_lens); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35); }
+      .lamp { flex: none; display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--_lens); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35); }
       .lamp.on { background: var(--l); box-shadow: 0 0 max(var(--_glow), 6px) 1px color-mix(in srgb, var(--l) 85%, transparent), inset 0 0 2px rgba(255, 255, 255, 0.6); }
       .lamp.red { --l: var(--_alert); } .lamp.orange { --l: var(--_orange); } .lamp.blue { --l: var(--_blue); } .lamp.green { --l: var(--_green); } .lamp.grey { --l: var(--_grey); }
     `,
@@ -313,7 +318,17 @@ export class RamsSelector extends Piece<SelectorConfig> {
     return this.config?.orientation === "left" || this.config?.orientation === "up";
   }
 
+  /** While a knob or lever is being swiped (and until Home Assistant confirms), the stop it is turned to. */
+  @state() private dragTo?: number;
+  private swipe?: { x: number; y: number; moved: boolean };
+  private dragTimer?: number;
+
   private current(): number {
+    if (this.dragTo !== undefined) return this.dragTo;
+    return this.realCurrent();
+  }
+
+  private realCurrent(): number {
     if (this.sceneMode()) return this.sceneCurrent();
     const state = this.config?.entity ? this.hass?.states[this.config.entity]?.state : undefined;
     return state === undefined ? -1 : this.stops().findIndex((s) => s.option === state);
@@ -334,6 +349,64 @@ export class RamsSelector extends Piece<SelectorConfig> {
     if (!c?.entity || !this.hass) return;
     if (this.isBoolean()) void this.hass.callService("homeassistant", option === "on" ? "turn_on" : "turn_off", { entity_id: c.entity });
     else if (domain === "input_select" || domain === "select") void this.hass.callService(domain, "select_option", { entity_id: c.entity, option });
+  }
+
+  /** Swipe or turn: press on the knob or lever and move; it follows to the nearest stop and selects it on release. A press without moving is still a tap. */
+  private swipeDown = (e: PointerEvent): void => {
+    this.swipe = { x: e.clientX, y: e.clientY, moved: false };
+  };
+
+  private swipeMove = (e: PointerEvent): void => {
+    const sw = this.swipe;
+    if (!sw) return;
+    if (!sw.moved && Math.hypot(e.clientX - sw.x, e.clientY - sw.y) < 8) return;
+    if (!sw.moved) {
+      sw.moved = true;
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    }
+    const i = this.nearest(e.currentTarget as HTMLElement, e);
+    if (i >= 0 && i !== this.dragTo) this.dragTo = i;
+  };
+
+  private swipeUp = (e: PointerEvent): void => {
+    const sw = this.swipe;
+    this.swipe = undefined;
+    if (!sw?.moved) return;
+    e.preventDefault();
+    const i = this.dragTo;
+    if (i !== undefined && i !== this.realCurrent()) this.select(this.stops()[i].option);
+    // hold the new position until Home Assistant reports it (or give up after two seconds)
+    window.clearTimeout(this.dragTimer);
+    this.dragTimer = window.setTimeout(() => (this.dragTo = undefined), 2000);
+  };
+
+  /** The stop nearest the pointer: by angle round the knob's centre, or by distance along the lever. */
+  private nearest(el: HTMLElement, e: PointerEvent): number {
+    const disc = el.querySelector<HTMLElement>(".disc");
+    if (disc) {
+      const r = disc.getBoundingClientRect();
+      const a = (Math.atan2(e.clientX - (r.left + r.width / 2), -(e.clientY - (r.top + r.height / 2))) * 180) / Math.PI;
+      const diff = (b: number) => Math.abs((((a - b) % 360) + 540) % 360 - 180);
+      const angles = this.knobAngles();
+      return angles.reduce((best, b, i) => (diff(b) < diff(angles[best]) ? i : best), 0);
+    }
+    let best = -1;
+    let dist = Infinity;
+    el.querySelectorAll<HTMLElement>(".stop").forEach((b) => {
+      const r = b.getBoundingClientRect();
+      const d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+      if (d < dist) { dist = d; best = Number(b.dataset.i); }
+    });
+    return best;
+  }
+
+  protected willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (changed.has("hass") && this.dragTo !== undefined && !this.swipe && this.realCurrent() === this.dragTo) {
+      window.clearTimeout(this.dragTimer);
+      this.dragTimer = undefined;
+      this.dragTo = undefined;
+    }
   }
 
   /** A tap on the current stop steps on; a tap on another stop goes there. */
@@ -404,10 +477,24 @@ export class RamsSelector extends Piece<SelectorConfig> {
   /** The size of each label's text, as fractions of the knob's square. `s` scales the type. */
   private labelSizes(s: number): Array<{ w: number; h: number }> {
     const show = this.config?.show ?? "auto";
+    // labels are 10 px capitals (about 8 px a character with their spacing), measured against the knob's square
+    const K = this.kpx();
     return this.stops().map((x) => {
       const chars = show === "none" ? 0 : show === "labels" || show === "both" || !x.icon ? x.label.length : 0;
-      return { w: (chars ? Math.min(0.9, 0.07 * chars + 0.05) + (show === "both" ? 0.1 : 0) : show === "none" ? 0.04 : 0.14) * s, h: 0.1 * s };
+      return { w: chars ? (8.2 * chars + 4) / K + (show === "both" ? 0.1 : 0) : show === "none" ? 0.04 : 0.14, h: 14 / K };
     });
+  }
+
+  /** The knob's square in px: as last fitted, else its size. */
+  private kpx(): number {
+    return parseFloat(this.style.getPropertyValue("--_K")) || KNOB[this.config?.size ?? "small"];
+  }
+
+  /** Lamp above or below a knob: just beyond the scale arc, in its own band; labels on that side move out to make room. */
+  private knobLamp(): number {
+    const c = this.config;
+    if (c?.shape !== "knob" || (c.light !== "above" && c.light !== "below")) return 0;
+    return (c.light === "below" ? 1 : -1) * (this.markRadius() + 14 / this.kpx());
   }
 
   /** The width of a row of labels: the fan of lamps and a little more, or what the texts need with a gap between them. */
@@ -430,7 +517,8 @@ export class RamsSelector extends Piece<SelectorConfig> {
       const W = this.rowWidth(s);
       const order = this.rowOrder();
       const gap = order.length > 1 ? (W - order.reduce((t, i) => t + size[i].w, 0)) / (order.length - 1) : 0;
-      const cy = (c?.labels_position === "below" ? 1 : -1) * (reach + 0.05 * s);
+      const pushed = this.knobLamp() !== 0 && (c?.labels_position ?? "above") === c?.light ? 16 / this.kpx() : 0;
+      const cy = (c?.labels_position === "below" ? 1 : -1) * (reach + 0.05 * s + pushed);
       const out: Array<{ cx: number; cy: number; w: number; h: number }> = [];
       let x = -W / 2;
       for (const i of order) { out[i] = { cx: x + size[i].w / 2, cy, w: size[i].w, h: size[i].h }; x += size[i].w + gap; }
@@ -448,6 +536,7 @@ export class RamsSelector extends Piece<SelectorConfig> {
 
   /** How much to shrink the labels so that no two touch (at the side), or so that a row of them is not wider than the knob's square. */
   private labelScale(): number {
+    return 1;
     const tb = this.config?.labels_position === "left" || this.config?.labels_position === "right";
     for (const s of [1, 0.92, 0.84, 0.77, 0.7, 0.64]) {
       if (!tb) { if (this.rowWidth(s) <= 1.1) return s; continue; }
@@ -468,6 +557,8 @@ export class RamsSelector extends Piece<SelectorConfig> {
       minY = Math.min(minY, p.cy - p.h / 2); maxY = Math.max(maxY, p.cy + p.h / 2);
       if (ptr) { minX = Math.min(minX, 0.34 * sx - 0.03); maxX = Math.max(maxX, 0.34 * sx + 0.03); minY = Math.min(minY, 0.34 * sy - 0.03); maxY = Math.max(maxY, 0.34 * sy + 0.03); }
     });
+    const ly = this.knobLamp();
+    if (ly) { minY = Math.min(minY, ly - 8 / this.kpx()); maxY = Math.max(maxY, ly + 8 / this.kpx()); }
     return { minX, maxX, minY, maxY: maxY + 0.03 };
   }
 
@@ -475,11 +566,20 @@ export class RamsSelector extends Piece<SelectorConfig> {
   private fitKnob = (): void => {
     const slot = this.shadowRoot?.querySelector<HTMLElement>(".kslot");
     if (!slot) return;
-    const e = this.knobExtent();
     const floor = KNOB[this.config?.size ?? "small"] * 0.6;
-    const k = Math.floor(Math.max(floor, Math.min(slot.clientWidth / (e.maxX - e.minX), slot.clientHeight / (e.maxY - e.minY))));
     const set = (name: string, v: string) => this.style.getPropertyValue(name) !== v && this.style.setProperty(name, v);
+    // the labels have a fixed size in px, so their share of the square depends on the square: settle in a few rounds
+    const before = this.kpx();
+    let e = this.knobExtent();
+    let k = 0;
+    for (let round = 0; round < 4; round++) {
+      e = this.knobExtent();
+      k = Math.floor(Math.max(floor, Math.min(slot.clientWidth / (e.maxX - e.minX), slot.clientHeight / (e.maxY - e.minY))));
+      set("--_K", `${k}px`);
+    }
     set("--_K", `${k}px`);
+    // the label row is laid out from the square's size: draw again when it changed
+    if (Math.abs(k - before) >= 1) this.requestUpdate();
     set("--_dx", `${Math.round(-((e.minX + e.maxX) / 2) * k)}px`);
     set("--_dy", `${Math.round(-((e.minY + e.maxY) / 2) * k)}px`);
   };
@@ -576,16 +676,15 @@ export class RamsSelector extends Piece<SelectorConfig> {
     const ls = this.labelScale();
     const row = tb
       ? nothing
-      : html`<div class="lrow" style="--W:${this.rowWidth(ls)}; --Y:${(c.labels_position === "below" ? 1 : -1) * (this.labelReach() + 0.05 * ls)}">${this.rowOrder().map((i) => labelOf(stops[i], i))}</div>`;
+      : html`<div class="lrow" style="--W:${this.rowWidth(ls)}; --Y:${(c.labels_position === "below" ? 1 : -1) * (this.labelReach() + 0.05 * ls + (this.knobLamp() !== 0 && (c.labels_position ?? "above") === c.light ? 16 / this.kpx() : 0))}">${this.rowOrder().map((i) => labelOf(stops[i], i))}</div>`;
     const col = tb
       ? html`<div class="lcol ${c.labels_position === "left" ? "l" : "r"}" style="--H:${this.colHeight(ls)}; --R:${this.labelReach() * 100}">${this.colOrder().map((i) => labelOf(stops[i], i))}</div>`
       : nothing;
     const pts = lampsOnly;
     return html`<div class="wrap ${pos}">
       ${pos ? html`<span class="outer">${title}</span>` : nothing}
-      <div class="face k" style="overflow: visible; gap: 12px; --S:${S}px">${c.light === "below" ? nothing : lamp}
-        <div class="kslot"><div class="knobbox ${tb ? "tb" : ""}" style="--a:${cap}deg; --fs:${z.fs}px; --ico:${z.ico}px; --lf:${(8.6 * ls).toFixed(2)}">${arc}${pts}${row}${col}<span class="disc ${ptr ? "ptr" : ""} ${now < 0 ? "none" : ""}"><span class="turn">${ptr ? drop : html`<i class="dot"></i>`}</span></span><button class="half l ${this.nudgeTo(-1, sgn) < 0 ? "off" : ""}" aria-label=${tb ? "Up" : "Left"} @click=${() => this.nudge(-1, sgn)}></button><button class="half r ${this.nudgeTo(1, sgn) < 0 ? "off" : ""}" aria-label=${tb ? "Down" : "Right"} @click=${() => this.nudge(1, sgn)}></button></div></div>
-      ${c.light === "below" ? lamp : nothing}</div>
+      <div class="face k" style="overflow: visible; gap: 12px; --S:${S}px">
+        <div class="kslot"><div class="knobbox ${tb ? "tb" : ""}" @pointerdown=${this.swipeDown} @pointermove=${this.swipeMove} @pointerup=${this.swipeUp} @pointercancel=${this.swipeUp} style="--a:${cap}deg; --fs:${z.fs}px; --ico:${z.ico}px; --lf:${(8.6 * ls).toFixed(2)}">${arc}${pts}${row}${col}${this.knobLamp() ? html`<span class="klamp" style="--ly:${this.knobLamp()}">${lamp}</span>` : nothing}<span class="disc ${ptr ? "ptr" : ""} ${now < 0 ? "none" : ""}"><span class="turn">${ptr ? drop : html`<i class="dot"></i>`}</span></span><button class="half l ${this.nudgeTo(-1, sgn) < 0 ? "off" : ""}" aria-label=${tb ? "Up" : "Left"} @click=${() => this.nudge(-1, sgn)}></button><button class="half r ${this.nudgeTo(1, sgn) < 0 ? "off" : ""}" aria-label=${tb ? "Down" : "Right"} @click=${() => this.nudge(1, sgn)}></button></div></div></div>
     </div>`;
   }
 
@@ -630,11 +729,16 @@ export class RamsSelector extends Piece<SelectorConfig> {
             return html`<button class="lab ${where} ${i === now ? "on" : ""}" title=${s.label} @click=${() => this.choose(i)}>${lines ? html`<i class="lead"></i>` : nothing}${own ? html`<span class="lane"><i class="lamp sm ${tone ? `on ${tone}` : ""}"></i></span>` : nothing}${icon}${text}</button>`;
           })}</div>`;
     if (c.shape === "knob") return this.knob(c, stops, now, show, z, lamp, title, pos, own, lines);
-    const slot = html`<div class="slot"><div class="stops">${order.map((i) => html`<button class="stop" aria-label=${stops[i].label} @click=${() => this.choose(i)}></button>`)}</div><i class="lever ${now < 0 ? "none" : ""}"></i></div>`;
-    const ctl = html`<div class="ctl ${vertical ? "v" : "h"}" style="--n:${n}; --i:${slotIndex}; --p:${z.p}px; --fs:${z.fs}px; --ico:${z.ico}px">${before ? labels : nothing}${slot}${before ? nothing : labels}</div>`;
+    const slot = html`<div class="slot" @pointerdown=${this.swipeDown} @pointermove=${this.swipeMove} @pointerup=${this.swipeUp} @pointercancel=${this.swipeUp}><div class="stops">${order.map((i) => html`<button class="stop" data-i=${i} aria-label=${stops[i].label} @click=${() => this.choose(i)}></button>`)}</div><i class="lever ${now < 0 ? "none" : ""}"></i></div>`;
+    // strict cell rules: the labels, the lamp and the title are bands; the same room is kept free on the other side, so the slot sits in the middle
+    const ghost = labels === nothing ? nothing : html`<div class="ghost" aria-hidden="true">${labels}</div>`;
+    const ctl = html`<div class="ctl ${vertical ? "v" : "h"}" style="--n:${n}; --i:${slotIndex}; --p:${z.p}px; --fs:${z.fs}px; --ico:${z.ico}px">${before ? labels : ghost}${slot}${before ? ghost : labels}</div>`;
+    const ghostLamp = lamp === nothing ? nothing : html`<i class="lamp ghost"></i>`;
+    const stacked = pos === "above" || pos === "below";
     return html`<div class="wrap ${pos}">
       ${pos ? html`<span class="outer">${title}</span>` : nothing}
-      <div class="face ${vertical ? "v" : "h"}">${c.light === "below" ? nothing : lamp}${ctl}${c.light === "below" ? lamp : nothing}</div>
+      <div class="face ${vertical ? "v" : "h"}">${c.light === "below" ? ghostLamp : lamp}${ctl}${c.light === "below" ? lamp : ghostLamp}</div>
+      ${stacked ? html`<span class="outer ghost" aria-hidden="true">${title}</span>` : nothing}
     </div>`;
   }
 }

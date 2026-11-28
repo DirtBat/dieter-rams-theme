@@ -16,6 +16,14 @@ Everything is editable in the HA visual editor. Status: in use. The editors and 
   - `rams-clock` (analogue or digital), `rams-list` (entities with state and optional keys), `rams-keypad` (alarm code entry)
 - Frames: none, outline, raised plate, and three displays: light by day and green at night, always green backlit, or black with yellow-green light.
 - Titles are printed below by default.
+
+## The grid and the cell
+- **Studs.** A panel's grid counts in studs: a column is as wide as half a row (24 px), the gap is 8 px, a row is 56 px. Four columns by two rows is a true square. The panel is as wide as its columns and sits centred; on a screen too narrow it shrinks evenly. "Stretch to the full width" brings back columns that share the width.
+- **Half rows.** Every height is a whole number of half rows, so a tall piece and a stack of shorter ones line up exactly. A panel inside a panel draws its frame in the gap and continues the outer grid; with frame none it is a transparent group.
+- **The cell.** Every piece is an object (a key, a display, a scale) with bands for its lamp and its label. Bands are 16 px (a lamp: 8 px space and an 8 px lamp; a label: 4 px space and a 12 px line of 10 px capitals). Above and below, bands are mirrored, so the object sits in the dead centre of its cell and lines up with its neighbours. A label beside a key splits the cell into a square key part and a text part, aligned towards the key; the lamp sits between key and text.
+- **Keys** keep a square frame; neighbours join into one black field only where they fill square cells. Icons scale with the key.
+- **Exceptions:** the dial and the selector's knob are centred as one group with their number, labels and title, so the arc or knob keeps its size.
+- Full rules: the "Rams cards: modular layout framework" document in the project.
 - Colours and depth are roles (`--rams-*` CSS variables) with built-in light defaults; a HA theme can override them (night).
 
 ## Layout

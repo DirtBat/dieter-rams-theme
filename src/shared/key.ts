@@ -24,7 +24,7 @@ export const keyStyles = css`
   .led.on.orange { --_alert: var(--_orange); } .led.on.blue { --_alert: var(--_blue); } .led.on.green { --_alert: var(--_green); } .led.on.grey { --_alert: var(--_grey); }
   .led { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--_lens); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35); }
   .led.on { background: var(--_alert); box-shadow: 0 0 max(var(--_glow), 5px) 1px color-mix(in srgb, var(--_alert) 85%, transparent), inset 0 0 2px rgba(255, 255, 255, 0.6); }
-  .txt { flex: none; min-height: 13px; max-width: 100%; box-sizing: border-box; padding: 0 2px; font-size: 10px; line-height: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .txt { flex: none; min-height: 12px; max-width: 100%; box-sizing: border-box; padding: 0 2px; font-size: 10px; line-height: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* the key's room. In a card (.cell) its size is set from the fit, so the group stays compact; in the keypad it fills its grid cell. */
   .cell .keyarea { flex: none; min-height: 0; width: auto; position: relative; align-items: center; }
@@ -57,16 +57,17 @@ export const keyStyles = css`
   /* text printed on the key sits on a pill-shaped dish */
   .key:has(.legend):not(.round)::before { height: calc(var(--u, 56px) * 0.7); width: calc(100% - 10px); aspect-ratio: auto; border-radius: 999px; }
   .key > * { position: relative; z-index: 1; }
-  .ico { --mdc-icon-size: 22px; flex: none; }
+  /* icons scale with the key: --u is the key's height (a wide key is three of them wide) */
+  .ico { --mdc-icon-size: max(20px, calc(var(--u, 78px) * 0.4)); flex: none; }
   .ico.tinted { color: var(--t); }
-  .key.round .ico { --mdc-icon-size: 18px; }
+  .key.round .ico { --mdc-icon-size: max(18px, calc(var(--u, 56px) * 0.45)); }
   .key:has(.legend) { flex-direction: column; gap: 2px; }
   .legend { max-width: 86%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.1; }
 
   /* wide: the same light cap as the other keys, as a pill three times as wide as high (ends rounded to half its height), like the transport keys of a cassette deck. No dish, no cut-out. It is down, toned and lit like any other key. */
   .key.wide { border-radius: 999px; }
   .key.wide::before { display: none; }
-  .key.wide .ico { --mdc-icon-size: 18px; }
+  .key.wide .ico { --mdc-icon-size: max(18px, calc(var(--u, 45px) * 0.55)); }
   .key.wide .legend { font-size: 10px; }
 
   /* a toned key: the whole key takes the colour */

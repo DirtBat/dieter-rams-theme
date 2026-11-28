@@ -76,10 +76,12 @@ export class RamsList extends Piece<ListConfig> {
       :host([size="large"]) { --sz: 18px; }
       /* the side padding keeps a lit lamp's glow inside the clipped area */
       .list { display: flex; flex-direction: column; height: 100%; overflow: hidden; padding: 0 6px; margin: 0 -6px; font-size: var(--sz); }
-      .title { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); padding: 2px 0 6px; flex: none; }
+      /* the title takes one half row and its gap; every row takes the same pitch (half a row and a gap, 32 px), with or without keys, so rows line up with the grid beside the list */
+      .title { box-sizing: border-box; height: calc((var(--_row) - var(--_gap)) / 2); margin-bottom: var(--_gap); display: flex; align-items: center; font-size: 10px; line-height: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); flex: none; }
       /* a column of values only: its title sits over the numbers */
       .list.valonly .title { text-align: right; }
-      .row { display: flex; align-items: center; gap: var(--_gap); box-sizing: border-box; padding: 6px 0; cursor: pointer; flex: none; }
+      .row { display: flex; align-items: center; gap: var(--_gap); box-sizing: border-box; height: calc((var(--_row) + var(--_gap)) / 2); padding: 0; cursor: pointer; flex: none; }
+      .list.valonly .title { justify-content: flex-end; }
       .dot.spacer, .lamp.spacer { background: none; box-shadow: none; }
       .lamp { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--_lens); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35); }
       .lamp.on { background: var(--l); box-shadow: 0 0 max(var(--_glow), 5px) 1px color-mix(in srgb, var(--l) 85%, transparent), inset 0 0 2px rgba(255, 255, 255, 0.6); }

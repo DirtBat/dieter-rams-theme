@@ -17,6 +17,8 @@ export interface DialConfig extends PieceConfig {
   attribute?: string;
   /** A second entity, such as a setpoint: a dark pointer outside the scale. A climate entity gives its target temperature. */
   setpoint?: string;
+  /** A fixed setpoint, used when no setpoint entity is set: the same dark pointer. */
+  setpoint_value?: number;
   /** ... or a fixed value. */
   value?: number;
   min?: number;
@@ -54,7 +56,7 @@ const POINTER = 10;
 const MARK_IN = 14;
 const NUMBER_H = 28;
 /** The title printed above or below the scale, with its gap. */
-const TITLE_H = 17;
+const TITLE_H = 16;
 const END_GAP = 8;
 
 /** A scale on any arc with one red mark at the value. The arc is as large as the room allows; the number sits right under it. */
@@ -91,7 +93,8 @@ export class RamsDial extends Piece<DialConfig> {
       :host([frame="black"]) { background: var(--_led-bg); color: var(--_led-ink); --_ink: var(--_led-ink); --_muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); }
       :host([frame="recessed"]) { background: var(--_lcd-bg); color: var(--_lcd-ink); --_ink: var(--_lcd-ink); --_muted: var(--_lcd-muted); }
       .dial { height: 100%; min-height: max(72px, var(--_min, 0px)); display: flex; flex-direction: column; }
-      .room { box-sizing: border-box; flex: 1; min-height: 0; padding: 4px 0; display: flex; flex-direction: column; justify-content: flex-start; overflow: hidden; }
+      .room { box-sizing: border-box; flex: 1; min-height: 0; padding: 4px 0; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+      .spacer { flex: none; }
       svg { display: block; flex: none; width: 100%; touch-action: none; }
       .face { display: block; }
       .arc { fill: none; stroke: var(--_muted); stroke-width: 1.5; }
@@ -101,7 +104,7 @@ export class RamsDial extends Piece<DialConfig> {
       .mark { stroke: var(--_red); stroke-width: 3.5; stroke-linecap: butt; }
       .unit, .lab, .end { fill: var(--_muted); letter-spacing: 0.1em; text-transform: uppercase; }
       .lab { font-size: 10px; text-anchor: middle; }
-      .vt { flex: none; height: 12px; line-height: 12px; } .vt.below { margin-top: 5px; } .vt.above { margin-bottom: 5px; }
+      .vt { flex: none; height: 12px; line-height: 12px; } .vt.below { margin-top: 4px; } .vt.above { margin-bottom: 4px; }
       .cnum { fill: var(--_ink); }
       .cunit { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; fill: var(--_muted); }
       .num { flex: none; box-sizing: border-box; height: ${NUMBER_H}px; margin-top: 4px; padding: 0 2px; display: flex; align-items: baseline; justify-content: center; gap: 3px; font-size: 24px; line-height: ${NUMBER_H}px; color: var(--_ink); }
@@ -127,6 +130,7 @@ export class RamsDial extends Piece<DialConfig> {
         { name: "entities", selector: { entity: { multiple: true } } },
         { name: "attribute", selector: { attribute: {} }, context: { filter_entity: "entity" } },
         { name: "setpoint", selector: { entity: {} } },
+        num("setpoint_value", undefined, undefined, { step: "any" }),
         { name: "interactive", selector: { boolean: {} } },
         {
           type: "grid",
@@ -147,8 +151,8 @@ export class RamsDial extends Piece<DialConfig> {
             num("start_angle", -360, 360, { step: 5 }),
             num("end_angle", -360, 360, { step: 5 }),
             dropdown("show", [["all", "Scale and number"], ["none", "Scale only"]]),
-            dropdown("title_position", [["inside", "Inside"], ["above", "Above"], ["below", "Below"], ["left", "Left"], ["right", "Right"]]),
-            dropdown("align", [["start", "Below, left"], ["center", "Below"], ["end", "Below, right"], ["inside", "Centre of the gauge"]], { label: "Number position" }),
+            dropdown("title_position", [["below", "Below"], ["above", "Above"], ["left", "Left"], ["right", "Right"], ["inside", "Inside the arc"]]),
+            dropdown("align", [["center", "Below the arc"], ["inside", "Centre of the gauge"]], { label: "Number position" }),
           ],
         },
         ...layoutFields(),
@@ -217,7 +221,7 @@ export class RamsDial extends Piece<DialConfig> {
     const angles = [a0, a1];
     for (let a = Math.ceil(a0 / 90) * 90; a < a1; a += 90) angles.push(a);
     for (let a = a0; a < a1; a += 5) angles.push(a);
-    const out = this.config?.setpoint ? POINTER + 1 : MARK_OUT;
+    const out = this.config?.setpoint || typeof this.config?.setpoint_value === "number" ? POINTER + 1 : MARK_OUT;
     for (const a of angles) {
       pts.push(at(a, r + out), at(a, r - MAJOR));
     }
@@ -323,7 +327,7 @@ export class RamsDial extends Piece<DialConfig> {
     };
     const top = Math.min(...[a0, a1, ...[...Array(4).keys()].map((k) => k * 90).filter((a) => a > a0 && a < a1)].map((a) => at(a, r + MARK_OUT)[1]));
     const f = value === undefined ? undefined : Math.min(1, Math.max(0, frac(value)));
-    const sp = c.setpoint ? readNumber(this.hass, c.setpoint) : undefined;
+    const sp = c.setpoint ? readNumber(this.hass, c.setpoint) : c.setpoint_value;
     const pointer = (v: number) => {
       const a = a0 + Math.min(1, Math.max(0, frac(v))) * (a1 - a0);
       const t: [number, number] = [Math.cos(rad(a)), Math.sin(rad(a))];
@@ -403,10 +407,14 @@ export class RamsDial extends Piece<DialConfig> {
     const pos = c.title_position ?? "below";
     const stacked = !this.inside() && !!this.text() && (pos === "below" || pos === "above");
     const title = stacked ? html`<div class="outer vt ${pos}">${this.text()}</div>` : nothing;
+    // An exception to the cell rules (decided 28 Nov): the dial does not mirror its number and title bands. An arc is
+    // as tall as the space it gets, and mirrored bands would waste too much of it; arc, number and title are centred as one group.
+    const above = stacked && pos === "above" ? TITLE_H : 0;
+    const below = (stacked && pos === "below" ? TITLE_H : 0) + (showNumber && !centred ? NUMBER_H + 4 : 0);
     const dial = html`<div class="dial"><div class="room">
       ${pos === "above" ? title : nothing}
-      ${ready ? this.scale(w, Math.max(20, h - 8 - (stacked ? TITLE_H : 0) - (showNumber && !centred ? NUMBER_H + 4 : 0)), value, centred ? shown : undefined).svg : nothing}
-      ${ready && showNumber && !centred ? html`<div class="num ${c.align ?? "center"}">${shown}${c.unit ? html`<small>${c.unit}</small>` : nothing}</div>` : nothing}
+      ${ready ? this.scale(w, Math.max(20, h - 8 - above - below), value, centred ? shown : undefined).svg : nothing}
+      ${ready && showNumber && !centred ? html`<div class="num center">${shown}${c.unit ? html`<small>${c.unit}</small>` : nothing}</div>` : nothing}
       ${pos === "below" ? title : nothing}
     </div></div>`;
     const outside = !this.inside() && !!this.text() && !stacked;

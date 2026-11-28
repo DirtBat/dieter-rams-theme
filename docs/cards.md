@@ -138,3 +138,16 @@ Not yet verified: on a real HA with real entities, phone and tablet widths, the 
 - Selector knob: label text follows the Size setting instead of the knob's width, so a wide horizontal knob no longer gets very large labels.
 - Dial: with the title above or below, the title sits directly against the gauge instead of at the bottom of the card. The centred number is centred between the arc's ends with its bottom on the line between them, and as large as fits inside the scale.
 - Dial: the gauge is centred on its arc, not on its end numbers, so a short start value (0) with a long end value (15000) no longer pushes it off centre. End numbers are measured including their letter spacing, so a long one is not cut off.
+
+## 2026-11-28 modular layout framework (breaking)
+The rules are in the project document "Rams cards: modular layout framework". In short:
+- Panel: square studs (a column is half a row wide) by default, panel centred, `stretch: true` for the old full-width columns; shrinks evenly on narrow screens. Spans in half rows everywhere (lists, shelves, artwork and nested panels no longer round up to whole rows). Nested panels use the outer gap and draw their frame in the gap; screws are off on nested panels. Height auto centres the content; a set height leaves the space below. The panel title is one half row and travels with the pieces.
+- Cell: 16 px lamp and label bands, mirrored above and below so the object is dead centre. Side labels split the cell into a square key part and a text part. All cards: label text 10 px capitals.
+- Button: new `light_position` (above, below, left, right; on the label's side the lamp sits between key and label). Cut-out hugs the key and joins neighbours only where keys fill their cells; keys stand proud with a visible underside; icons scale with the key (40 % square, 45 % round, 55 % wide).
+- Display: title bands as above; lamp inside the display (left or right of the text, alone in the middle when nothing else shows; `light: only` still read); centred text by default; medium text 16 px; new `font: dot` (5 × 7 dot matrix, title and unit at 60 %).
+- Label: sizes 10, 12 and 16 px; a line beside fills the free space (both sides when centred, the far side when aligned left or right); "above" no longer offered.
+- Ruler: the scale is on the centre line, end labels and reading are mirrored bands; reading always centred under the scale (`align` no longer used), under the scale on a vertical ruler too; new `setpoint` entity and `setpoint_value` with the dial's triangle (`target_entity` still read).
+- Dial: new `setpoint_value`; number below or in the centre (below-left and below-right dropped); not mirrored (exception).
+- Selector: stop labels 10 px; lever slot on the centre line (labels mirrored); knob centred as a group (exception); lamp in its band against the knob (it was not shown before); swipe or turn the knob and slide the lever, as well as tap.
+- Clock: mirrored title band. List: every row 32 px (half a row and a gap), with or without keys. Artwork: caption is a label under the picture; the frame goes round the picture only.
+- Theme: backlight pools at night on the LCD and backlit frames.

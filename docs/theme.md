@@ -15,6 +15,8 @@ The cards have no look of their own beyond the day defaults: everything is a `--
 | `rams-cutout-edge` | the light hairline under a square key's black cut-out | transparent in the dark theme |
 | `rams-lcd-bg`, `rams-lcd-ink` | green, reflective | amber, lit from the top |
 
+Backlit displays: at night (dark mode) the green LCD and the backlit frame show soft pools of light along the top edge, from lamps behind the screen (the lamps themselves are not seen). By day they are plain. Set in `rams-lcd-bg` and `rams-backlit-bg`.
+
 Night: a colour stripe becomes an LED, a full-colour key is backlit, light reaches beyond the key. All treatments are static (no animation, no filters), so they stay light to render.
 
 The theme is not applied inside HA's card editor dialog (HA limitation), so the editor preview shows day values.

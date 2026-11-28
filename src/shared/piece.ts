@@ -66,12 +66,13 @@ export abstract class Piece<C extends PieceConfig> extends LitElement {
     this.dispatchEvent(new CustomEvent("rams-rows", { detail: { rows }, bubbles: true, composed: true }));
   }
 
-  /** Convert a measured pixel height to whole grid rows, using the row and gap tokens. */
+  /** Convert a measured pixel height to grid rows in half-row steps (1, 1.5, 2...), using the row and gap tokens. */
   protected rowsFor(px: number): number {
     const style = getComputedStyle(this);
     const row = parseFloat(style.getPropertyValue("--_row")) || 56;
     const gap = parseFloat(style.getPropertyValue("--_gap")) || 8;
-    return Math.max(1, Math.ceil((px + gap) / (row + gap)));
+    const half = (row - gap) / 2;
+    return Math.max(1, Math.ceil((px - 0.5 + gap) / (half + gap)) / 2);
   }
 
   /** Tells HA's Layout tab this card can be resized, and its smallest size. Defaults apply until the user sets a size. */

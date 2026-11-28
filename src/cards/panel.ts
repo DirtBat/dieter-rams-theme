@@ -12,8 +12,10 @@ export interface PanelConfig extends PieceConfig {
   /** Space between pieces and around them, in px. The corner radius follows it. */
   spacing?: number;
   title?: string;
-  /** A screw in each corner of the plate. The plate's padding grows so the pieces never touch them. */
+  /** A screw in each corner of the plate. The plate's padding grows so the pieces never touch them. Not on a panel inside a panel. */
   screws?: boolean;
+  /** Columns share the full width instead of being square studs (a column as wide as half a row). */
+  stretch?: boolean;
   cards?: PieceConfig[];
 }
 
@@ -44,14 +46,20 @@ export class RamsPanel extends Piece<PanelConfig> {
       .screw::after { transform: rotate(-45deg); }
       .screw.tl { top: 9px; left: 9px; } .screw.tr { top: 9px; right: 9px; } .screw.bl { bottom: 9px; left: 9px; } .screw.br { bottom: 9px; right: 9px; }
       .plate.f-none { padding: 0; border-radius: 0; }
-      .title { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); padding: 2px 2px calc(var(--_gap) - 2px); }
+      /* the title takes exactly one half row and its gap, so the grid below stays on the outer grid's lines */
+      .title { flex: none; box-sizing: border-box; height: calc((var(--_row) - var(--_gap)) / 2); margin-bottom: var(--_gap); padding: 0; display: flex; align-items: center; font-size: 10px; line-height: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); }
+      /* square studs: the panel is as wide as its columns and sits centred; on a screen too narrow the columns shrink */
+      .plate.studs { width: max-content; margin-inline: auto; }
+      /* height left to the content (auto): the pieces sit in the middle of the plate; a height you set leaves the space below */
+      .plate.centred .grid { margin-block: auto; }
+      /* the title travels with the pieces, so it stays directly above them */
+      .plate.centred .title { margin-top: auto; }
+      .plate.centred .title + .grid { margin-top: 0; }
       /* the grid counts in half rows: two of them and the gap between make one row, so a label (half a row) and a whole row line up */
       .grid { --_half: calc((var(--_row) - var(--_gap)) / 2); display: grid; gap: var(--_gap); grid-auto-rows: var(--_half); }
-      /* Inside another panel the cell is a whole number of outer rows: the rows share the spare height instead of leaving a blank strip */
-      :host([nested]) .grid { flex: 1; grid-auto-rows: minmax(var(--_half), 1fr); }
-      :host([nested]) .grid.natural { flex: none; grid-auto-rows: var(--_half); }
-      /* a nested panel with rows set is exactly that many rows, like any piece next to it: its own rows share what is left */
-      :host([nested][fixed]) .grid { grid-auto-rows: minmax(0, 1fr); }
+      /* A panel inside a panel draws its frame in the surrounding gap, so its grid continues the outer grid's lines. */
+      :host([nested]) .plate { width: auto; max-width: none; margin: calc(var(--_gap) / -2); padding: calc(var(--_gap) / 2 - 1px); height: calc(100% + var(--_gap)); border-radius: calc(var(--_radius) + var(--_gap) / 2); }
+      :host([nested]) .plate.f-none { margin: 0; padding: 0; height: 100%; }
       hui-card { min-width: 0; }
     `,
   ];
@@ -89,6 +97,16 @@ export class RamsPanel extends Piece<PanelConfig> {
   protected willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (!changed.has("config")) return;
+    this.applySpacing();
+  }
+
+  /** A panel inside a panel takes the outer panel's gap, so its grid continues the outer grid; only the outermost panel sets it. */
+  private applySpacing(): void {
+    if (this.hasAttribute("nested")) {
+      this.style.removeProperty("--rams-gap");
+      this.style.removeProperty("--rams-radius");
+      return;
+    }
     const gap = this.config?.spacing ?? BASE_GAP;
     this.style.setProperty("--rams-gap", `${gap}px`);
     this.style.setProperty("--rams-radius", `${Math.max(2, BASE_RADIUS + (gap - BASE_GAP) / 2)}px`);
@@ -119,22 +137,41 @@ export class RamsPanel extends Piece<PanelConfig> {
     const px = (v: string) => parseFloat(v) || 0;
     const title = this.shadowRoot?.querySelector<HTMLElement>(".title")?.offsetHeight ?? 0;
     const nested = this.isNested();
-    this.toggleAttribute("nested", nested);
-    const fixed = nested && typeof this.config?.rows === "number";
-    this.toggleAttribute("fixed", fixed);
-    // measure the content at its natural row height, then let a nested panel stretch again
-    grid.classList.add("natural");
-    const natural = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth) + title + grid.offsetHeight;
-    grid.classList.remove("natural");
+    if (nested !== this.hasAttribute("nested")) {
+      this.toggleAttribute("nested", nested);
+      this.applySpacing();
+      this.requestUpdate(); // screws and studs depend on it
+    }
     const row = px(cs.getPropertyValue("--_row")) || 56;
     const gap = px(cs.getPropertyValue("--_gap")) || 8;
-    const n = Math.max(1, Math.ceil((natural - 0.5 + gap) / (row + gap)));
+    const half = (row - gap) / 2;
+    const titled = title ? title + gap : 0;
+    if (nested) {
+      // Inside a panel: the frame sits in the gap, so the content alone counts, in half rows. Rows set by the user are exact.
+      const halves = Math.max(1, Math.round(((titled + grid.offsetHeight) + gap) / (half + gap)));
+      const span = typeof this.config?.rows === "number" ? this.config.rows : halves / 2;
+      this.needed = span;
+      this.reportRows(span);
+      const framed = (this.config?.frame ?? this.defaultFrame) !== "none";
+      const h = `${2 * span * half + (2 * span - 1) * gap + (framed ? gap : 0)}px`;
+      if (plate.style.minHeight !== h) plate.style.minHeight = h;
+      return;
+    }
+    // Square studs on a screen too narrow: the whole panel shrinks evenly (columns, rows, gaps and text), so cells stay square.
+    let zoom = 1;
+    if (!this.config?.stretch) {
+      const cols = this.config?.columns ?? 12;
+      const want = cols * (half + gap) - gap + px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth);
+      const room = this.clientWidth;
+      if (room > 0 && room < want - 0.5) zoom = room / want;
+    }
+    const z = zoom === 1 ? "" : String(zoom);
+    if (plate.style.zoom !== z) plate.style.zoom = z;
+    // HA sizes a section in whole rows: round the plate up to whole rows (as drawn, after any shrink) so it never overlaps the next card.
+    const natural = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth) + titled + grid.offsetHeight;
+    const n = Math.max(1, Math.ceil((natural * zoom - 0.5 + gap) / (row + gap)));
     this.needed = n;
-    // Inside another panel: tell it how many rows this one spans, or the pieces after it flow into its space.
-    // Rows set by the user are the height, exactly; otherwise it is what the content needs.
-    const span = fixed ? (this.config!.rows as number) : n;
-    this.reportRows(span);
-    const h = `${span * row + (span - 1) * gap}px`;
+    const h = `${(n * row + (n - 1) * gap) / zoom}px`;
     if (plate.style.minHeight !== h) plate.style.minHeight = h;
   };
 
@@ -143,6 +180,7 @@ export class RamsPanel extends Piece<PanelConfig> {
     if (grid && !this.watcher) {
       this.watcher = new ResizeObserver(this.fit);
       this.watcher.observe(grid);
+      this.watcher.observe(this);
     }
     this.fit();
   }
@@ -175,11 +213,13 @@ export class RamsPanel extends Piece<PanelConfig> {
     if (!c) return nothing;
     const cols = c.columns ?? 12;
     const frame = c.frame ?? this.defaultFrame;
-    const screws = !!c.screws && frame !== "none";
-    return html`<div class="plate f-${frame} ${screws ? "screwed" : ""}" @rams-rows=${this.onRows} @click=${this.onClick} @pointerdown=${this.onDown} @pointerup=${this.press.up} @pointerleave=${this.press.up}>
+    const screws = !!c.screws && frame !== "none" && !this.hasAttribute("nested");
+    const studs = !c.stretch;
+    const centred = this.rowsSet() === undefined;
+    return html`<div class="plate f-${frame} ${screws ? "screwed" : ""} ${studs ? "studs" : ""} ${centred ? "centred" : ""}" @rams-rows=${this.onRows} @click=${this.onClick} @pointerdown=${this.onDown} @pointerup=${this.press.up} @pointerleave=${this.press.up}>
       ${screws ? html`<i class="screw tl"></i><i class="screw tr"></i><i class="screw bl"></i><i class="screw br"></i>` : nothing}
       ${c.title ? html`<div class="title">${c.title}</div>` : nothing}
-      <div class="grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr))">
+      <div class="grid" style="grid-template-columns: repeat(${cols}, ${studs ? "minmax(0, var(--_half))" : "minmax(0, 1fr)"})">
         ${(c.cards ?? []).map(
           (card) => html`<hui-card
             .config=${card}

@@ -109,6 +109,7 @@ export class RamsClock extends Piece<ClockConfig> {
     return html`<div class="wrap ${pos}">
       ${pos ? html`<span class="outer">${c.title}</span>` : nothing}
       <div class="face ${frame === "none" ? "" : frame}">${dial}${led}</div>
+      ${pos === "above" || pos === "below" ? html`<span class="outer ghost" aria-hidden="true">${c.title}</span>` : nothing}
     </div>`;
   }
 }

@@ -28,6 +28,8 @@ const LABELS: Record<string, string> = {
   number: "Show the number",
   labels: "Show the end values",
   centre: "Zero in the centre",
+  setpoint: "Setpoint",
+  setpoint_value: "Fixed setpoint",
   start_angle: "Start angle",
   end_angle: "End angle",
 };
@@ -48,7 +50,8 @@ const HELPERS: Record<string, string> = {
   players: "Optional. Which player goes with which option. Left empty, an option is matched by its name: the option Kitchen finds the media player called Kitchen.",
   entities: "Optional, instead of the entity: several at once, for example all your speakers. The ruler shows the one that is playing; a touch sets the value on every one of them.",
   labels_position: "Above or below a horizontal lever, left or right of a vertical one. A side that does not fit is turned to the nearest that does.",
-  setpoint: "Optional. A second entity, for example the heating setpoint: a dark pointer outside the scale. A climate entity gives its target temperature.",
+  setpoint: "Optional. A second entity, for example the heating setpoint: a dark triangle pointing at the scale. A climate entity gives its target temperature.",
+  setpoint_value: "A fixed setpoint, used when no setpoint entity is set.",
   rules_entity: "Optional. Judge the rules below by another entity's state, for example a level sensor. The lists below then offer that entity's states.",
   selected_when: "Type a state if it is not listed.",
   alert_when: "Type a state if it is not listed.",

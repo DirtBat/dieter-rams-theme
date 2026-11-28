@@ -67,7 +67,7 @@ class RamsPanelEditor extends LitElement {
 
   /** The panel's columns double as its width when it sits inside another panel. */
   private helper = (s: { name: string }): string | undefined =>
-    s.name === "screws" ? "A screw in each corner. The panel gets a wider margin so the pieces keep clear of them." : s.name === "columns" ? "Inside another panel this is also the panel's width, in the parent's grid units." : s.name === "rows" ? "Only used inside another panel: the height in the parent's grid units. Left empty, it takes what its content needs." : undefined;
+    s.name === "spacing" ? "Space between pieces, in px. A panel inside another panel uses the outer panel's spacing, so its pieces stay on the same grid; with frame None it behaves as if it were not nested." : s.name === "stretch" ? "Off: every column is as wide as half a row, so cells are square and the panel is centred. On: the columns share the full width." : s.name === "screws" ? "A screw in each corner, not on a panel inside a panel. The panel gets a wider margin so the pieces keep clear of them." : s.name === "columns" ? "Inside another panel this is also the panel's width, in the parent's grid units." : s.name === "rows" ? "Only used inside another panel: the height in the parent's grid units. Left empty, it takes what its content needs." : undefined;
 
   protected render(): TemplateResult | typeof nothing {
     if (!this.config || !this.hass) return nothing;
@@ -76,6 +76,7 @@ class RamsPanelEditor extends LitElement {
       { name: "title", selector: { text: {} } },
       { type: "grid", name: "", schema: [num("columns", 1, 24), num("spacing", 0, 24), dropdown("frame", FRAMES)] },
       { name: "screws", selector: { boolean: {} } },
+      { name: "stretch", label: "Stretch to the full width", selector: { boolean: {} } },
       {
         type: "expandable",
         name: "",

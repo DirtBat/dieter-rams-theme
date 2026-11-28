@@ -48,15 +48,16 @@ export class RamsLabel extends Piece<LabelConfig> {
     tokens,
     css`
       :host { display: block; min-width: 0; }
-      .lab { box-sizing: border-box; height: 100%; min-height: 0; display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--_ink); }
+      .lab { box-sizing: border-box; height: 100%; min-height: 0; display: flex; align-items: center; gap: var(--_gap); min-width: 0; color: var(--_ink); }
       .lab.start { justify-content: flex-start; } .lab.center { justify-content: center; } .lab.end { justify-content: flex-end; }
       .t { display: inline-flex; align-items: baseline; gap: 3px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-transform: uppercase; letter-spacing: 0.1em; color: var(--_muted); }
       :host([signal]) .t { color: var(--_sig); }
       .ico { --mdc-icon-size: 1.1em; flex: none; align-self: center; margin-right: 6px; }
       .unit { font-size: 0.85em; letter-spacing: 0; }
-      .small .t { font-size: 11px; }
-      .medium .t { font-size: 14px; }
-      .large .t { font-size: 18px; letter-spacing: 0.06em; }
+      /* small is the size of every label and title on the other cards; medium and large follow the display's small and medium */
+      .small .t { font-size: 10px; }
+      .medium .t { font-size: 12px; }
+      .large .t { font-size: 16px; letter-spacing: 0.08em; }
       .rule { flex: 1; min-width: 12px; height: 1px; background: color-mix(in srgb, var(--_muted) 55%, transparent); }
       .lab.below, .lab.above { position: relative; }
       .lab.below::after, .lab.above::after { content: ""; position: absolute; left: 0; right: 0; height: 1px; background: color-mix(in srgb, var(--_muted) 55%, transparent); }
@@ -88,7 +89,7 @@ export class RamsLabel extends Piece<LabelConfig> {
             { name: "unit", selector: { text: {} } },
             dropdown("size", SIZES),
             dropdown("align", [["start", "Left"], ["center", "Centre"], ["end", "Right"]]),
-            dropdown("line", [["none", "None"], ["below", "Below the text"], ["above", "Above the text"], ["beside", "Both sides of the text"]]),
+            dropdown("line", [["none", "None"], ["beside", "Beside the text"], ["below", "Below the text"]], { helper: "Beside: the line fills the free space, on both sides of centred text or on the far side of text aligned left or right." }),
           ],
         },
         ...layoutFields(false),
@@ -154,12 +155,13 @@ export class RamsLabel extends Piece<LabelConfig> {
     if (!c) return nothing;
     const line = c.line ?? "none";
     const beside = line === "beside";
-    const align = beside ? "center" : (c.align ?? "start");
+    // a line beside the text fills the free space: both sides when centred, the far side when the text is left or right
+    const align = c.align ?? (beside ? "center" : "start");
     const cls = [align, c.size ?? "small", line === "below" || line === "above" ? line : ""].filter(Boolean).join(" ");
     return html`<div class="lab ${cls}" @pointerdown=${this.press.down} @pointerup=${this.press.up} @pointerleave=${this.press.up} @click=${this.press.click}>
-      ${beside ? html`<i class="rule"></i>` : nothing}
+      ${beside && align !== "start" ? html`<i class="rule"></i>` : nothing}
       <span class="t">${c.icon ? html`<ha-icon class="ico" .icon=${c.icon}></ha-icon>` : nothing}${this.value()}${c.unit ? html`<span class="unit">${c.unit}</span>` : nothing}</span>
-      ${beside ? html`<i class="rule"></i>` : nothing}
+      ${beside && align !== "end" ? html`<i class="rule"></i>` : nothing}
     </div>`;
   }
 }

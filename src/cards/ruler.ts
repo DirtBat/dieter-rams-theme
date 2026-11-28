@@ -1,4 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import { layoutCell, type CellLayout } from "../shared/cell-layout";
 import { customElement, state } from "lit/decorators.js";
 import { Piece } from "../shared/piece";
 import { clamp, defaultRange, readNumber, shownNumber, writeNumber } from "../shared/entity-value";
@@ -19,7 +20,11 @@ export interface RulerConfig extends PieceConfig {
   step?: number;
   /** Zero (or the middle) is at the centre; the value is drawn as a bar from the centre. */
   centre?: boolean;
-  /** A second mark, e.g. the target next to the measured value. */
+  /** A second entity, such as a setpoint: a dark triangle above the scale, as on the dial. A climate entity gives its target temperature. */
+  setpoint?: string;
+  /** A fixed setpoint, used when no setpoint entity is set. */
+  setpoint_value?: number;
+  /** From before: read as the setpoint. */
   target_entity?: string;
   target_attribute?: string;
   /** Tap or drag on the scale sets the value on the entity. */
@@ -38,7 +43,7 @@ export interface RulerConfig extends PieceConfig {
   title_position?: "above" | "below" | "left" | "right";
   /** The value as a number under the scale. */
   number?: boolean;
-  /** Where that number sits. */
+  /** No longer used: the number is always centred under the scale. */
   align?: "start" | "center" | "end";
 }
 
@@ -65,15 +70,15 @@ export class RamsRuler extends Piece<RulerConfig> {
     tokens,
     css`
       :host { display: block; height: 100%; min-width: 0; }
-      .t { height: 100%; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-      .t.below { flex-direction: column-reverse; }
-      .t.left { flex-direction: row; align-items: center; } .t.right { flex-direction: row-reverse; align-items: center; }
-      .t > .wrap { flex: 1; min-width: 0; min-height: 0; }
-      .outer { flex: none; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .left .outer, .right .outer { max-width: 40%; }
-      .num { font-size: 12px; color: var(--_ink); line-height: 1.1; }
-      .num.start { text-align: left; } .num.center { text-align: center; } .num.end { text-align: right; }
-      .wrap { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 0 2px; }
+      .cell { position: relative; height: 100%; min-height: var(--_min, var(--_row)); }
+      .obj { position: absolute; display: flex; flex-direction: column; justify-content: center; }
+      .outer { position: absolute; height: 12px; line-height: 12px; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .outer.left { text-align: left; } .outer.right { text-align: right; } .outer.center { text-align: center; }
+      .probe { position: absolute; visibility: hidden; white-space: nowrap; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
+      /* the reading, centred under the scale; the unit as on the display */
+      .num { display: flex; justify-content: center; align-items: baseline; gap: 3px; font-size: 12px; line-height: 12px; color: var(--_ink); }
+      .num .unit { font-size: 11px; color: var(--_muted); }
+      .wrap { box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 0 2px; }
       .track { position: relative; height: 24px; touch-action: none; }
       .track.interactive { cursor: pointer; }
       .line { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--_muted); }
@@ -81,17 +86,21 @@ export class RamsRuler extends Piece<RulerConfig> {
       .tick.major { height: 12px; }
       .bar { position: absolute; top: 50%; height: 4px; transform: translateY(-50%); background: var(--_ink); }
       .pointer { position: absolute; top: 2px; bottom: 2px; width: 3px; margin-left: -1.5px; background: var(--_red); }
-      .target { position: absolute; top: 0; height: 8px; width: 3px; margin-left: -1.5px; background: var(--_honey, var(--_muted)); }
-      .labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--_muted); }
+      /* the setpoint: the dial's dark triangle, above the scale and pointing at it */
+      .sp { position: absolute; top: 0; width: 0; height: 0; margin-left: -5px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid var(--_ink); }
+      .labels { display: flex; justify-content: space-between; font-size: 10px; line-height: 12px; color: var(--_muted); }
       /* vertical: the same scale turned up, lowest value at the bottom */
-      .wrap.v { flex-direction: row; align-items: stretch; justify-content: center; gap: 6px; }
+      /* vertical: scale and end labels side by side, the reading centred under them */
+      .wrap.v { display: grid; grid-template-columns: auto auto; grid-template-rows: minmax(0, 1fr) auto; justify-content: center; column-gap: 6px; row-gap: 4px; height: 100%; }
+      .v .num { grid-column: 1 / -1; }
+      .v .track { height: auto; }
       .v .track { width: 24px; height: auto; flex: none; }
       .v .line { left: 50%; right: auto; top: 0; bottom: 0; width: 1px; height: auto; }
       .v .tick { left: 50%; top: auto; width: 6px; height: 1px; transform: translateX(-50%); }
       .v .tick.major { width: 12px; height: 1px; }
       .v .bar { left: 50%; top: auto; width: 4px; height: auto; transform: translateX(-50%); }
       .v .pointer { left: 2px; right: 2px; top: auto; width: auto; height: 3px; margin: 0 0 -1.5px 0; }
-      .v .target { left: 0; top: auto; width: 8px; height: 3px; margin: 0 0 -1.5px 0; }
+      .v .sp { left: 0; top: auto; margin: 0 0 -5px 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 7px solid var(--_ink); border-right: 0; }
       .v .labels { flex-direction: column-reverse; align-items: flex-start; }
     `,
   ];
@@ -107,7 +116,8 @@ export class RamsRuler extends Piece<RulerConfig> {
         { name: "entity", selector: { entity: {} } },
         { name: "entities", selector: { entity: { multiple: true } } },
         { name: "attribute", selector: { attribute: {} }, context: { filter_entity: "entity" } },
-        { name: "target_entity", selector: { entity: {} } },
+        { name: "setpoint", selector: { entity: {} } },
+        num("setpoint_value", undefined, undefined, { step: "any" }),
         { name: "interactive", selector: { boolean: {} } },
         {
           type: "grid",
@@ -127,8 +137,7 @@ export class RamsRuler extends Piece<RulerConfig> {
           name: "",
           schema: [
             dropdown("orientation", [["horizontal", "Horizontal"], ["vertical", "Vertical"]]),
-            dropdown("title_position", [["above", "Above"], ["below", "Below"], ["left", "Left"], ["right", "Right"]]),
-            dropdown("align", [["start", "Left"], ["center", "Centre"], ["end", "Right"]]),
+            dropdown("title_position", [["below", "Below"], ["above", "Above"], ["left", "Left"], ["right", "Right"]]),
           ],
         },
         { name: "number", selector: { boolean: {} } },
@@ -197,13 +206,52 @@ export class RamsRuler extends Piece<RulerConfig> {
     return `${v > 0 && this.config?.centre ? "+" : ""}${s}${this.config?.unit ?? ""}`;
   }
 
+  @state() private cell?: CellLayout;
+  private ro?: ResizeObserver;
+
+  protected firstUpdated(): void {
+    this.ro = new ResizeObserver(() => this.measure());
+    this.ro.observe(this);
+  }
+
+  protected updated(): void {
+    this.measure();
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.ro?.disconnect();
+  }
+
+  /** The scale with its labels and reading is the object: centred in the cell, the title attached to it by the cell rules. */
+  private measure(): void {
+    const c = this.config;
+    const el = this.renderRoot.querySelector<HTMLElement>(".cell");
+    if (!c || !el) return;
+    const wrap = this.renderRoot.querySelector<HTMLElement>(".wrap");
+    const probe = this.renderRoot.querySelector<HTMLElement>(".probe");
+    const gap = parseFloat(getComputedStyle(this).getPropertyValue("--_gap")) || 8;
+    const title = c.title?.trim() ? (c.title_position ?? "below") : undefined;
+    const next = layoutCell({
+      width: el.clientWidth,
+      height: el.clientHeight,
+      gap,
+      shape: "fill",
+      text: title,
+      textWidth: probe ? Math.ceil(probe.getBoundingClientRect().width) + 2 : 0,
+      objectHeight: c.orientation === "vertical" ? undefined : wrap?.offsetHeight,
+    });
+    if (JSON.stringify(next) !== JSON.stringify(this.cell)) this.cell = next;
+  }
+
   protected render(): TemplateResult | typeof nothing {
     const c = this.config;
     if (!c) return nothing;
     const { min, max } = this.range();
     const value = this.drag ?? (this.all().length ? readNumber(this.hass, this.lead(), c.attribute) : c.value);
     const f = this.frac(value, min, max);
-    const tf = this.frac(readNumber(this.hass, c.target_entity, c.target_attribute), min, max);
+    const sp = c.setpoint ? readNumber(this.hass, c.setpoint) : c.target_entity ? readNumber(this.hass, c.target_entity, c.target_attribute) : c.setpoint_value;
+    const tf = this.frac(sp, min, max);
     const span = max - min;
     const steps = c.interval && c.interval > 0 && span > 0 ? Math.min(200, Math.max(1, Math.round(span / c.interval))) : 20;
     const ticks = Array.from({ length: steps + 1 }, (_, i) => i / steps);
@@ -215,17 +263,26 @@ export class RamsRuler extends Piece<RulerConfig> {
     const bar = f === undefined || !c.centre ? nothing
       : html`<div class="bar" style="${at(Math.min(f, 0.5))};${vertical ? "height" : "width"}:${pct(Math.abs(f - 0.5))}"></div>`;
     const title = c.title?.trim() ?? "";
-    const ruler = html`<div class="wrap ${vertical ? "v" : ""}">
+    // the labels and the reading are bands under the scale; the same room is kept free above it, so the scale itself sits on the cell's centre line
+    const below = vertical ? 0 : (c.labels ? 16 : 0) + (c.number ? 16 : 0);
+    const ruler = html`<div class="wrap ${vertical ? "v" : ""}" style=${below ? `padding-top:${below}px` : ""}>
       <div class="track ${c.interactive ? "interactive" : ""}" @pointerdown=${this.onDown} @pointermove=${this.onMove} @pointerup=${this.onUp} @pointercancel=${this.onCancel}>
         <div class="line"></div>
         ${ticks.map((t) => html`<div class="tick ${isMajor(t) ? "major" : ""}" style="${at(t)}"></div>`)}
         ${bar}
-        ${tf === undefined ? nothing : html`<div class="target" style="${at(tf)}"></div>`}
+        ${tf === undefined ? nothing : html`<div class="sp" style="${at(tf)}"></div>`}
         ${f === undefined || c.centre ? nothing : html`<div class="pointer" style="${at(f)}"></div>`}
       </div>
-      ${c.number && value !== undefined ? html`<div class="num ${c.align ?? "center"}">${value > 0 && c.centre ? "+" : ""}${shownNumber(this.hass, this.lead(), c.attribute, value, this.drag !== undefined)}${c.unit ?? ""}</div>` : nothing}
       ${c.labels ? html`<div class="labels"><span>${this.fmt(min)}</span>${c.centre ? html`<span>${this.fmt(0)}</span>` : nothing}<span>${this.fmt(max)}</span></div>` : nothing}
+      ${c.number && value !== undefined ? html`<div class="num"><span>${value > 0 && c.centre ? "+" : ""}${shownNumber(this.hass, this.lead(), c.attribute, value, this.drag !== undefined)}</span>${c.unit ? html`<span class="unit">${c.unit}</span>` : nothing}</div>` : nothing}
     </div>`;
-    return title ? html`<div class="t ${c.title_position ?? "below"}"><span class="outer">${title}</span>${ruler}</div>` : ruler;
+    const L = this.cell;
+    const box = (r: { x: number; y: number; w: number; h: number }) => `left:${r.x}px; top:${r.y}px; width:${r.w}px; height:${r.h}px`;
+    const objStyle = L ? (vertical ? box(L.key) : `left:${L.key.x}px; top:${L.key.y}px; width:${L.key.w}px`) : "left:0; top:0; right:0; visibility:hidden";
+    return html`<div class="cell">
+      ${title ? html`<span class="probe">${title}</span>` : nothing}
+      ${title && L?.text ? html`<span class="outer ${L.text.align}" style=${box(L.text)}>${title}</span>` : nothing}
+      <div class="obj" style=${objStyle}>${ruler}</div>
+    </div>`;
   }
 }

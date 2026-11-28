@@ -44,6 +44,7 @@ export const tokens = css`
     --_lcd-ink: var(--rams-lcd-ink, var(--_ink));
     --_lcd-muted: color-mix(in srgb, var(--_lcd-ink) 72%, transparent);
     /* the green backlit LCD, as the recessed field is at night: a dim grey-green, lighter at the top where the backlight is, dark ink */
+    /* the backlit LCD: grey-green; the theme adds pools of light along the top edge at night */
     --_backlit-bg: var(--rams-backlit-bg, linear-gradient(180deg, #98a090 0%, #8b9385 55%, #7d8578 100%));
     --_backlit-ink: var(--rams-backlit-ink, #12160f);
     /* the black display: a black field with yellow-green lights, like a vintage radio tuner */

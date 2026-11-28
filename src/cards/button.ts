@@ -9,6 +9,7 @@ import { keyStyles } from "../shared/key";
 import { actionFields, computeLabel, computeHelper, dropdown, layoutFields } from "../shared/form";
 import { clamp, defaultRange, readNumber, writeNumber } from "../shared/entity-value";
 import { pick } from "../shared/stub";
+import { layoutCell, type CellLayout, type Side } from "../shared/cell-layout";
 import type { Hass, PieceConfig } from "../shared/types";
 
 /** The black frame round a square key, in px. */
@@ -30,6 +31,8 @@ export interface ButtonConfig extends PieceConfig, StateRules {
   icon_tone?: Tone;
   /** The lamp above the key. Automatic (default): a lens that lights on a warning, only where "warning when" states are set. None: no lamp. Warning: lit on a warning. On: lit while the entity is on or selected. Both: lit on either. A state rule gives it its colour. */
   light?: "auto" | "none" | "alert" | "on" | "both";
+  /** Where the lamp sits: above (default), below, left or right. On the text's side it sits between the key and the text. */
+  light_position?: Side;
   /** Climate only: tap changes the target temperature by this amount. For other entities use a perform-action tap action. */
   adjust_by?: number;
 }
@@ -43,13 +46,10 @@ export class RamsButton extends Piece<ButtonConfig> {
   protected hostFrame = false;
   protected minRows = true;
   private press = new Press(this, () => this.config, () => this.step());
-  @state() private fit = { n: 1, m: 1, u: 0 };
+  @state() private cell?: CellLayout;
   private ro?: ResizeObserver;
 
-  /**
-   * Measure the room left for the key (the card minus the LED and the name), so the key is a square or a whole
-   * number of squares whatever the grid gives it, and the key, LED and name stay one compact group.
-   */
+  /** Lay the key, lamp and text out by the framework rules whenever the cell changes size. */
   protected firstUpdated(): void {
     const cell = this.renderRoot.querySelector(".cell");
     if (!cell) return;
@@ -62,20 +62,35 @@ export class RamsButton extends Piece<ButtonConfig> {
   }
 
   private measure(): void {
-    const cell = this.renderRoot.querySelector<HTMLElement>(".cell");
-    if (!cell) return;
-    const grp = cell.querySelector(".grp");
-    const side = !!grp && (grp.classList.contains("left") || grp.classList.contains("right"));
-    const led = cell.querySelector<HTMLElement>(".led");
-    const txt = cell.querySelector<HTMLElement>(".txt");
-    const gap = 5;
-    const aw = cell.clientWidth - (side && txt ? txt.offsetWidth + gap : 0);
-    const ah = cell.clientHeight - (led ? led.offsetHeight + gap : 0) - (!side && txt ? txt.offsetHeight + gap : 0);
-    const w = Math.max(aw, 24), h = Math.max(ah, 24);
-    // a round key is always a circle: its room is the biggest square
-    const sq = this.isSquare();
-    const f = this.config?.shape === "wide" ? { n: 3, m: 1, u: Math.max(0, Math.min(h, w / 3)) } : { n: 1, m: 1, u: Math.max(0, Math.min(w, sq ? h - 2 * FRAME : h)) };
-    if (f.n !== this.fit.n || f.m !== this.fit.m || Math.abs(f.u - this.fit.u) > 0.5) this.fit = f;
+    const el = this.renderRoot.querySelector<HTMLElement>(".cell");
+    const c = this.config;
+    if (!el || !c) return;
+    const gap = parseFloat(getComputedStyle(this).getPropertyValue("--_gap")) || 8;
+    const name = this.name();
+    const pos = c.label_position ?? "below";
+    const next = layoutCell({
+      width: el.clientWidth,
+      height: el.clientHeight,
+      gap,
+      shape: c.shape === "wide" || c.shape === "round" ? c.shape : "square",
+      text: !name.trim() ? undefined : pos,
+      lamp: this.lampMode(c) === "off" ? undefined : (c.light_position ?? "above"),
+      frame: FRAME,
+      textBand: parseFloat(getComputedStyle(this).getPropertyValue("--rams-text-band")) || undefined,
+      space: parseFloat(getComputedStyle(this).getPropertyValue("--rams-lamp-space")) || undefined,
+    });
+    if (JSON.stringify(next) !== JSON.stringify(this.cell)) this.cell = next;
+  }
+
+  private name(): string {
+    const c = this.config;
+    return c?.name ?? String(this.hass?.states[c?.entity ?? ""]?.attributes.friendly_name ?? "");
+  }
+
+  /** Whether the lamp exists at all (off) or is dark or lit. */
+  private lampMode(c: ButtonConfig): "off" | "on" {
+    const mode = c.light ?? "auto";
+    return mode === "none" || (mode === "auto" && !canWarn(this.hass, c.entity, c)) ? "off" : "on";
   }
 
   disconnectedCallback(): void {
@@ -83,7 +98,24 @@ export class RamsButton extends Piece<ButtonConfig> {
     this.ro?.disconnect();
   }
 
-  static styles = [tokens, keyStyles, css`:host { display: block; }`];
+  static styles = [
+    tokens,
+    keyStyles,
+    css`
+      :host { display: block; }
+      .cell { position: relative; display: block; }
+      .cell > * { position: absolute; box-sizing: border-box; }
+      .cut { background: var(--_cutout); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7), 0 1px 0 var(--_cutout-edge); pointer-events: none; }
+      .cell > .led { margin: -4px 0 0 -4px; }
+      .cell > .txt { padding: 0; min-height: 0; max-width: none; }
+      .cell > .txt.left { text-align: left; } .cell > .txt.right { text-align: right; } .cell > .txt.center { text-align: center; }
+      .cell > .key.sq { margin: 0; }
+      /* a square key stands proud of its cut-out: its underside shows below it, and mostly disappears when pressed */
+      .cell > .key.sq { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 3px 0 color-mix(in srgb, var(--_cap) 52%, #000), 0 4px 3px rgba(0, 0, 0, 0.55); transform: translateY(-1px); }
+      .cell > .key.sq.down, .cell > .key.sq:active { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25), 0 1px 0 color-mix(in srgb, var(--_cap) 52%, #000); transform: translateY(1px); }
+      .cell > .key.sq.filled { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 3px 0 color-mix(in srgb, var(--c) 55%, #000), 0 4px 3px rgba(0, 0, 0, 0.55); }
+    `,
+  ];
 
   /** A key for one of your lights or switches: it stays pressed and lights its lamp while the entity is on. */
   static getStubConfig(hass?: Hass): ButtonConfig {
@@ -110,7 +142,8 @@ export class RamsButton extends Piece<ButtonConfig> {
             dropdown("shape", [["square", "Square"], ["wide", "Wide"], ["round", "Round"]]),
             dropdown("tone", TONES),
             dropdown("icon_tone", TONES),
-            dropdown("light", [["auto", "Automatic: lamp only with warning states"], ["none", "None"], ["alert", "Lit on a warning"], ["on", "Lit while on or selected"], ["both", "Lit while on, or on a warning"]], { label: "Lamp above the key" }),
+            dropdown("light", [["auto", "Automatic: lamp only with warning states"], ["none", "None"], ["alert", "Lit on a warning"], ["on", "Lit while on or selected"], ["both", "Lit while on, or on a warning"]], { label: "Lamp" }),
+            dropdown("light_position", [["above", "Above"], ["below", "Below"], ["left", "Left"], ["right", "Right"]], { label: "Lamp position", helper: "On the same side as the label, the lamp sits between the key and the label." }),
           ],
         },
         { name: "adjust_by", selector: { number: { step: "any", mode: "box" } } },
@@ -163,20 +196,6 @@ export class RamsButton extends Piece<ButtonConfig> {
     return this.config?.shape !== "round" && this.config?.shape !== "wide";
   }
 
-  private areaSize(): string {
-    const { n, m, u } = this.fit;
-    if (!u) return "width:0; height:0";
-    const sq = this.isSquare();
-    return `width:${n * u}px; height:${m * u + (sq ? 2 * FRAME : 0)}px`;
-  }
-
-  private keySize(shape?: string): string {
-    const { n, m, u } = this.fit;
-    if (shape === "round" || !u) return "";
-    if (shape !== "wide") return `--u:${u}px; width:${u}px; height:${u}px`;
-    return `--u:${u}px; width:${n * u}px; height:${m * u}px`;
-  }
-
   /** The lamp's classes: hidden, dark, or lit (in the colour a state rule gives it). */
   private lamp(view: ReturnType<typeof readState>, c: ButtonConfig): string {
     const mode = c.light ?? "auto";
@@ -197,15 +216,18 @@ export class RamsButton extends Piece<ButtonConfig> {
     const lamp = this.lamp(view, c);
     const square = this.isSquare();
     const cls = ["key", square ? "sq" : "", c.shape === "round" || c.shape === "wide" ? c.shape : "", tone ? `filled ${tone}` : "", view.active ? "down" : ""].filter(Boolean).join(" ");
-    return html`<div class="cell"><div class="grp ${pos === "inside" ? "below" : pos} ${lamp === "off" ? "" : "has-led"}">
-      <div class="stack">
-        ${lamp === "off" ? nothing : html`<i class="led ${lamp}"></i>`}
-        <div class="keyarea" style=${this.areaSize()}>${square ? html`<i class="plate"></i>` : nothing}<button class=${cls} style=${this.keySize(c.shape)} data-n=${this.fit.n} data-m=${this.fit.m} aria-label=${name || nothing} @pointerdown=${this.press.down} @pointerup=${this.press.up} @pointerleave=${this.press.up} @click=${this.press.click}>
-          ${c.icon ? html`<ha-icon class="ico ${c.icon_tone && c.icon_tone !== "neutral" ? `tinted ${c.icon_tone}` : ""}" .icon=${c.icon}></ha-icon>` : nothing}
-          ${pos === "inside" && name ? html`<span class="legend">${name}</span>` : nothing}
-        </button></div>
-      </div>
-      ${pos === "inside" || (!name.trim() && (pos === "left" || pos === "right")) ? nothing : html`<div class="txt">${name}</div>`}
-    </div></div>`;
+    const L = this.cell;
+    const box = (b: { x: number; y: number; w: number; h: number }) => `left:${b.x}px; top:${b.y}px; width:${b.w}px; height:${b.h}px`;
+    const keyStyle = L ? `${box(L.key)}; --u:${L.u}px` : "visibility:hidden";
+    const n = c.shape === "wide" ? 3 : 1;
+    return html`<div class="cell">
+      ${square && L?.cut ? html`<i class="cut" style=${box(L.cut)}></i>` : nothing}
+      ${lamp === "off" || !L?.lamp ? nothing : html`<i class="led ${lamp}" style="left:${L.lamp.cx}px; top:${L.lamp.cy}px"></i>`}
+      <button class=${cls} style=${keyStyle} data-n=${n} data-m="1" aria-label=${name || nothing} @pointerdown=${this.press.down} @pointerup=${this.press.up} @pointerleave=${this.press.up} @click=${this.press.click}>
+        ${c.icon ? html`<ha-icon class="ico ${c.icon_tone && c.icon_tone !== "neutral" ? `tinted ${c.icon_tone}` : ""}" .icon=${c.icon}></ha-icon>` : nothing}
+        ${pos === "inside" && name ? html`<span class="legend">${name}</span>` : nothing}
+      </button>
+      ${pos === "inside" || !L?.text ? nothing : html`<div class="txt ${L.text.align}" style=${box(L.text)}>${name}</div>`}
+    </div>`;
   }
 }
