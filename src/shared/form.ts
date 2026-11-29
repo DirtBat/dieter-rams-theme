@@ -39,8 +39,9 @@ const capital = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 export const computeLabel = (s: { name: string; label?: string }): string => s.label ?? LABELS[s.name] ?? capital(s.name.replace(/_/g, " "));
 
 const HELPERS: Record<string, string> = {
+  background: "Your own colour for the box (frame or face). Leave empty for the theme's colour. Pick a colour the text stays readable on.",
   light: "The lamp above the key. Automatic shows a lamp only when you set warning states; None shows no lamp and takes no room; the others always show it.",
-  frame: "How the box looks. The three displays are for screens: light by day and green at night, always green backlit, or black with yellow-green light.",
+  frame: "How the box looks. The two displays are for screens: light by day and backlit at night, or black with yellow-green light.",
   title_position: "Where the title is printed. Default: below.",
   adjust_by: "Thermostats only: a tap changes the target temperature by this much, for example 0.5. For anything else use a tap action.",
   kind: "Optional. Only the items of this kind (for example radio or album); empty shows all.",
@@ -78,12 +79,12 @@ export const dropdown = (name: string, options: Array<[string, string]>, extra: 
   selector: { select: { mode: "dropdown", options: options.map(([value, label]) => ({ value, label })) } },
 });
 
-export const FRAMES: Array<[string, string]> = [["none", "None"], ["outline", "Outline"], ["raised", "Raised plate"], ["recessed", "Display: light by day, green at night"], ["backlit", "Display: green backlit, day and night"], ["black", "Display: black with yellow-green light"]];
+export const FRAMES: Array<[string, string]> = [["none", "None"], ["outline", "Outline"], ["raised", "Raised plate"], ["recessed", "Display: light by day, green at night"], ["black", "Display: black with yellow-green light"]];
 
 export const SIZES: Array<[string, string]> = [["small", "Small"], ["medium", "Medium"], ["large", "Large"]];
 
 /** Size in a panel (collapsed: a standalone card is sized in HA's Layout tab) and, where it has one, the frame. */
-export const layoutFields = (frame = true) => [
+export const layoutFields = (frame = true, background = frame) => [
   {
     type: "expandable",
     name: "",
@@ -91,6 +92,7 @@ export const layoutFields = (frame = true) => [
     schema: [{ type: "grid", name: "", schema: [num("columns", 1, 24), num("rows", 0.5, 24, { step: 0.5 })] }],
   },
   ...(frame ? [dropdown("frame", FRAMES)] : []),
+  ...(background ? [{ name: "background", selector: { color_rgb: {} } }] : []),
 ];
 
 export const actionFields = () => [

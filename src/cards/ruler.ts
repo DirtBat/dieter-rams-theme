@@ -225,6 +225,7 @@ export class RamsRuler extends Piece<RulerConfig> {
 
   /** The scale with its labels and reading is the object: centred in the cell, the title attached to it by the cell rules. */
   private measure(): void {
+    const vertical = (x: RulerConfig) => x.orientation === "vertical";
     const c = this.config;
     const el = this.renderRoot.querySelector<HTMLElement>(".cell");
     if (!c || !el) return;
@@ -242,6 +243,12 @@ export class RamsRuler extends Piece<RulerConfig> {
       objectHeight: c.orientation === "vertical" ? undefined : wrap?.offsetHeight,
     });
     if (JSON.stringify(next) !== JSON.stringify(this.cell)) this.cell = next;
+    // Never spill out of the cell: when the scale, its labels and a title (bands mirrored) need more than the rows given, ask the panel for more.
+    if (!vertical(c) && wrap) {
+      const band = title === "above" || title === "below" ? 2 * (16 + 8) : 0;
+      const need = this.rowsFor(wrap.offsetHeight + band);
+      this.reportRows(Math.max(need, this.rowsSet() ?? 1));
+    }
   }
 
   protected render(): TemplateResult | typeof nothing {

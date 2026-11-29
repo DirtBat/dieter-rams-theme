@@ -3,7 +3,7 @@
  * (docs: "Rams cards: modular layout framework").
  *
  * - Bands are 12 px: a lamp (8 px and 4 px space) or one line of text (10 px caps on a 12 px line).
- * - Above and below, bands are mirrored, so the object stays in the dead centre of the cell.
+ * - Above and below, bands are mirrored, so the object stays in the dead centre of the cell; lamp and text sit on the band edges, so they line up across a row.
  * - Text left or right splits the cell: a square key part and a text part (lamp next to the key, then the text).
  * - Order outward from the object is always object, lamp, text.
  * - A square key's cut-out fills its key part and reaches half a gap further wherever no band sits,
@@ -127,10 +127,15 @@ export function layoutCell(i: CellInput): CellLayout {
   const cy = obj.y + obj.h / 2;
 
   const out: CellLayout = { key, u, cut };
+  // Above and below, lamp and text sit on the area's edges, not the key's: the bands are the same in every cell of a row,
+  // so labels line up whatever the key (round, wide, square, a display face). A scale (fill with its own height) keeps its text close.
+  const edge = shape === "fill" && i.objectHeight !== undefined ? obj : area;
+  const top = edge.y;
+  const bottom = edge.y + edge.h;
 
   if (lamp) {
-    if (lamp === "above") out.lamp = { cx, cy: obj.y - S - 4 };
-    else if (lamp === "below") out.lamp = { cx, cy: obj.y + obj.h + S + 4 };
+    if (lamp === "above") out.lamp = { cx, cy: top - S - 4 };
+    else if (lamp === "below") out.lamp = { cx, cy: bottom + S + 4 };
     // 4 px space next to the object, then the 8 px lamp
     else if (lamp === text) out.lamp = { cx: lamp === "left" ? kpx - S - 4 : kpx + kpw + S + 4, cy };
     else out.lamp = { cx: lamp === "left" ? area.x - S - 4 : area.x + area.w + S + 4, cy };
@@ -139,7 +144,7 @@ export function layoutCell(i: CellInput): CellLayout {
   if (text) {
     const lampHere = lamp === text ? LB : 0;
     if (vertical(text)) {
-      const y = text === "above" ? obj.y - lampHere - TB : obj.y + obj.h + lampHere + (TB - BAND);
+      const y = text === "above" ? top - lampHere - TB : bottom + lampHere + (TB - BAND);
       out.text = { x: 0, y, w: W, h: BAND, align: "center" };
     } else if (text === "left") {
       out.text = { x: 0, y: cy - BAND / 2, w: Math.max(0, kpx - lampHere - S), h: BAND, align: "right" };

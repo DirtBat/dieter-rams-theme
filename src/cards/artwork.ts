@@ -74,7 +74,7 @@ export class RamsArtwork extends Piece<ArtworkConfig> {
         { name: "controls", selector: { boolean: {} } },
         dropdown("proportion", [["square", "Square"], ["4:3", "4:3"], ["3:2", "3:2"], ["16:9", "16:9"], ["3:4", "3:4 portrait"], ["2:3", "2:3 portrait"]]),
         { name: "screen", selector: { boolean: {} } },
-        ...layoutFields(),
+        ...layoutFields(true, false),
         ...actionFields(),
       ],
       computeLabel,

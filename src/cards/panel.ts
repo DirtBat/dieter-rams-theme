@@ -1,6 +1,6 @@
 import { css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement } from "lit/decorators.js";
-import { Piece } from "../shared/piece";
+import { cssColour, Piece } from "../shared/piece";
 import { Press } from "../shared/press";
 import { tokens } from "../shared/styles";
 import type { PieceConfig } from "../shared/types";
@@ -33,9 +33,8 @@ export class RamsPanel extends Piece<PanelConfig> {
     tokens,
     css`
       .plate { display: flex; flex-direction: column; justify-content: flex-start; box-sizing: border-box; height: 100%; padding: var(--_gap); border-radius: calc(var(--_radius) + var(--_gap)); }
-      .plate.f-outline, .plate.f-recessed, .plate.f-backlit, .plate.f-black, .plate.f-raised { background: var(--_plate); border: var(--_border); }
+      .plate.f-outline, .plate.f-recessed, .plate.f-black, .plate.f-raised { background: var(--_plate); border: var(--_border); }
       .plate.f-recessed { background: var(--_lcd-bg); color: var(--_lcd-ink); --_ink: var(--_lcd-ink); --_muted: var(--_lcd-muted); --rams-ink: var(--_lcd-ink); --rams-muted: var(--_lcd-muted); box-shadow: var(--_inset); }
-      .plate.f-backlit { background: var(--_backlit-bg); color: var(--_backlit-ink); --_ink: var(--_backlit-ink); --_muted: color-mix(in srgb, var(--_backlit-ink) 72%, transparent); --rams-ink: var(--_backlit-ink); --rams-muted: color-mix(in srgb, var(--_backlit-ink) 72%, transparent); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45), inset 0 3px 6px -2px rgba(255, 255, 255, 0.25); }
       .plate.f-black { background: var(--_led-bg); color: var(--_led-ink); --_ink: var(--_led-ink); --_muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); --rams-ink: var(--_led-ink); --rams-muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 255, 0.35); text-shadow: 0 0 6px color-mix(in srgb, var(--_led-ink) 40%, transparent); }
       .plate.f-raised { box-shadow: var(--_raised); }
       .plate.screwed { position: relative; padding: calc(var(--_gap) + 18px); }
@@ -109,7 +108,8 @@ export class RamsPanel extends Piece<PanelConfig> {
     }
     const gap = this.config?.spacing ?? BASE_GAP;
     this.style.setProperty("--rams-gap", `${gap}px`);
-    this.style.setProperty("--rams-radius", `${Math.max(2, BASE_RADIUS + (gap - BASE_GAP) / 2)}px`);
+    // One centre for every corner: the plate keeps its outer radius, the pieces inside get that radius less the margin.
+    this.style.setProperty("--rams-radius", `${Math.max(0, BASE_RADIUS + BASE_GAP - gap)}px`);
   }
 
   /** True when this panel sits inside another panel (through hui-card and shadow roots). */
@@ -157,6 +157,9 @@ export class RamsPanel extends Piece<PanelConfig> {
       if (plate.style.minHeight !== h) plate.style.minHeight = h;
       return;
     }
+    // HA's own grid: its gap between rows (8 px), not the panel's spacing, decides how heights convert to rows.
+    const haGap = px(getComputedStyle(this).getPropertyValue("--row-gap")) || BASE_GAP;
+    const natural = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth) + titled + grid.offsetHeight;
     // Square studs on a screen too narrow: the whole panel shrinks evenly (columns, rows, gaps and text), so cells stay square.
     let zoom = 1;
     if (!this.config?.stretch) {
@@ -165,13 +168,16 @@ export class RamsPanel extends Piece<PanelConfig> {
       const room = this.clientWidth;
       if (room > 0 && room < want - 0.5) zoom = room / want;
     }
+    // A height set in HA's layout (grid_options rows) that is too small for the content: the panel shrinks evenly to fit, never spills out.
+    const set = this.config?.grid_options?.rows;
+    const fixed = typeof set === "number" ? set * row + (set - 1) * haGap : 0;
+    if (fixed && natural * zoom > fixed + 0.5) zoom = fixed / natural;
     const z = zoom === 1 ? "" : String(zoom);
     if (plate.style.zoom !== z) plate.style.zoom = z;
     // HA sizes a section in whole rows: round the plate up to whole rows (as drawn, after any shrink) so it never overlaps the next card.
-    const natural = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth) + titled + grid.offsetHeight;
-    const n = Math.max(1, Math.ceil((natural * zoom - 0.5 + gap) / (row + gap)));
+    const n = typeof set === "number" ? set : Math.max(1, Math.ceil((natural * zoom - 0.5 + haGap) / (row + haGap)));
     this.needed = n;
-    const h = `${(n * row + (n - 1) * gap) / zoom}px`;
+    const h = `${(n * row + (n - 1) * haGap) / zoom}px`;
     if (plate.style.minHeight !== h) plate.style.minHeight = h;
   };
 
@@ -197,6 +203,18 @@ export class RamsPanel extends Piece<PanelConfig> {
   }
 
   /** A data-driven piece reports its row count; set the span on its hui-card wrapper. */
+  /** Gauges in one panel (nested panels included) show their centre value at one size: the smallest any of them can fit. */
+  private valueSizes = new Map<HTMLElement, number>();
+  private onValueSize = (e: Event) => {
+    if (this.hasAttribute("nested")) return; // the outermost panel gathers them all
+    const dial = e.composedPath()[0] as HTMLElement & { valueCap?: number };
+    this.valueSizes.set(dial, (e as CustomEvent<{ size: number }>).detail.size);
+    for (const d of [...this.valueSizes.keys()]) if (!d.isConnected) this.valueSizes.delete(d);
+    const cap = Math.min(...this.valueSizes.values());
+    for (const d of this.valueSizes.keys()) if ((d as { valueCap?: number }).valueCap !== cap) (d as { valueCap?: number }).valueCap = cap;
+    e.stopPropagation();
+  };
+
   private onRows = (e: Event) => {
     const card = e.composedPath().find((n) => (n as HTMLElement).localName === "hui-card") as HTMLElement | undefined;
     if (card) card.style.gridRow = `span ${(e as CustomEvent<{ rows: number }>).detail.rows * 2}`;
@@ -216,7 +234,7 @@ export class RamsPanel extends Piece<PanelConfig> {
     const screws = !!c.screws && frame !== "none" && !this.hasAttribute("nested");
     const studs = !c.stretch;
     const centred = this.rowsSet() === undefined;
-    return html`<div class="plate f-${frame} ${screws ? "screwed" : ""} ${studs ? "studs" : ""} ${centred ? "centred" : ""}" @rams-rows=${this.onRows} @click=${this.onClick} @pointerdown=${this.onDown} @pointerup=${this.press.up} @pointerleave=${this.press.up}>
+    return html`<div style=${cssColour(c.background) && frame !== "none" ? `background: ${cssColour(c.background)}` : ""} class="plate f-${frame} ${screws ? "screwed" : ""} ${studs ? "studs" : ""} ${centred ? "centred" : ""}" @rams-rows=${this.onRows} @rams-value-size=${this.onValueSize} @click=${this.onClick} @pointerdown=${this.onDown} @pointerup=${this.press.up} @pointerleave=${this.press.up}>
       ${screws ? html`<i class="screw tl"></i><i class="screw tr"></i><i class="screw bl"></i><i class="screw br"></i>` : nothing}
       ${c.title ? html`<div class="title">${c.title}</div>` : nothing}
       <div class="grid" style="grid-template-columns: repeat(${cols}, ${studs ? "minmax(0, var(--_half))" : "minmax(0, 1fr)"})">

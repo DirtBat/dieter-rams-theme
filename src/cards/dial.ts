@@ -46,6 +46,8 @@ export interface DialConfig extends PieceConfig {
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 /** Point on a circle around the centre (0, 0); angle 0 is up, clockwise. */
+/** The value in the centre of a gauge: the same size as the number below the arc. */
+const VALUE_SIZE = 24;
 const at = (deg: number, r: number): [number, number] => [r * Math.sin(rad(deg)), -r * Math.cos(rad(deg))];
 
 /** Drawn in pixels, so text and marks keep their size and only the radius follows the room. */
@@ -79,6 +81,9 @@ export class RamsDial extends Piece<DialConfig> {
 
   protected honourRows = true;
   @state() private drag?: number;
+  /** Set by the enclosing panel: the smallest centre value among its gauges, so similar gauges show the number at one size. */
+  @state() valueCap?: number;
+  private lastNatural = 0;
   @state() private room = { w: 0, h: 0 };
   private watcher?: ResizeObserver;
   private watched?: Element;
@@ -89,7 +94,6 @@ export class RamsDial extends Piece<DialConfig> {
     tokens,
     faceStyles,
     css`
-      :host([frame="backlit"]) { background: var(--_backlit-bg); color: var(--_backlit-ink); --_ink: var(--_backlit-ink); --_muted: color-mix(in srgb, var(--_backlit-ink) 72%, transparent); }
       :host([frame="black"]) { background: var(--_led-bg); color: var(--_led-ink); --_ink: var(--_led-ink); --_muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); }
       :host([frame="recessed"]) { background: var(--_lcd-bg); color: var(--_lcd-ink); --_ink: var(--_lcd-ink); --_muted: var(--_lcd-muted); }
       .dial { height: 100%; min-height: max(72px, var(--_min, 0px)); display: flex; flex-direction: column; }
@@ -355,29 +359,39 @@ export class RamsDial extends Piece<DialConfig> {
   private centred?: string;
 
   /** Where the centred number goes: for a half circle or less, centred between the arc's ends with its bottom on the line between them, as large as fits inside the scale; for a bigger arc, the middle of the circle. */
-  private numberBox(r: number): { x: number; y: number; size: number; w: number } {
+  private numberBox(r: number, capped = true): { x: number; y: number; size: number; w: number } {
+    const cap = capped && this.valueCap ? this.valueCap : VALUE_SIZE;
     const [a0, a1] = this.angles();
     const text = this.centred ?? "";
     const unit = this.config?.unit ? this.config.unit.length * 7 + 6 : 0;
     const wide = (s: number) => text.length * s * 0.58 + unit;
     const fit = (chord: number) => Math.max(0, (chord - unit) / Math.max(1, text.length * 0.58));
+    // One size for every gauge, like the number below the arc: 24 px, smaller only where it does not fit inside the scale.
     if (a1 - a0 > 180) {
-      const size = Math.max(14, Math.min(48, r * 0.55, fit(r * 1.3)));
+      const size = Math.max(14, Math.min(cap, r * 0.55, fit(r * 1.3)));
       return { x: 0, y: 0, size, w: wide(size) };
     }
+    // the bowl of the arc opens up (a gauge) or hangs down (an arc round the bottom): the number sits inside the bowl, on the line between the ends
+    const down = Math.cos(rad((a0 + a1) / 2)) < 0;
     const x = (at(a0, r)[0] + at(a1, r)[0]) / 2;
-    const base = Math.max(at(a0, r)[1], at(a1, r)[1]);
-    const inner = Math.min(...[a0, a1, ...(a0 < 0 && a1 > 0 ? [0] : [])].map((a) => at(a, r - MAJOR)[1]));
-    const room = base - inner;
+    const ys = [at(a0, r)[1], at(a1, r)[1]];
+    const base = down ? Math.min(...ys) : Math.max(...ys);
+    const crest = [a0, a1, ...[0, 180, 360, -180].filter((k) => a0 < k && k < a1)].map((a) => at(a, r - MAJOR)[1]);
+    const room = down ? Math.max(...crest) - base : base - Math.min(...crest);
     const chord = Math.abs(at(a1, r)[0] - at(a0, r)[0]) - 2 * MAJOR;
-    const size = Math.max(12, Math.min(48, r * 0.6, room * 0.85, fit(chord * 0.92)));
-    return { x, y: base - size * 0.36, size, w: wide(size) };
+    const size = Math.max(12, Math.min(cap, room * 0.85, fit(chord * 0.92)));
+    return { x, y: down ? base + size * 0.5 : base - size * 0.36, size, w: wide(size) };
   }
 
   /** The number in the centre of the gauge: in the middle of the arc, or for a half circle or less, in the middle of the half disc. */
   private centreNumber(r: number, text: string): TemplateResult {
     const c = this.config!;
     const [a0, a1] = this.angles();
+    const natural = this.numberBox(r, false).size;
+    if (Math.abs(natural - this.lastNatural) > 0.5) {
+      this.lastNatural = natural;
+      this.dispatchEvent(new CustomEvent("rams-value-size", { detail: { size: natural }, bubbles: true, composed: true }));
+    }
     const { x, y, size } = this.numberBox(r);
     return svg`<text class="cnum" x=${x} y=${y} text-anchor="middle" dominant-baseline="central" style="font-size:${size}px">${text}${c.unit ? svg`<tspan class="cunit" dx="3">${c.unit}</tspan>` : nothing}</text>`;
   }

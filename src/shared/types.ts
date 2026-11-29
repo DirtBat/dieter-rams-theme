@@ -20,7 +20,7 @@ export interface ActionConfig {
 }
 
 /** How a piece's own box is drawn. The same four values everywhere. */
-export type Frame = "none" | "outline" | "recessed" | "backlit" | "black" | "raised";
+export type Frame = "none" | "outline" | "recessed" | "black" | "raised";
 
 /** Fields every piece accepts: its size on the panel grid, its frame and its actions. */
 export interface PieceConfig {
@@ -32,6 +32,8 @@ export interface PieceConfig {
   /** Written by the Home Assistant Layout tab: the size the user gave this card in a sections view. */
   grid_options?: { rows?: number | string; columns?: number | string };
   frame?: Frame;
+  /** Your own colour for the piece's box (its frame or face), from the colour picker: [r, g, b]. */
+  background?: [number, number, number] | string;
   tap_action?: ActionConfig;
   hold_action?: ActionConfig;
 }

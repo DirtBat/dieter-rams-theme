@@ -35,7 +35,8 @@ class RamsPanelEditor extends LitElement {
     const value = { ...(e.detail.value as Record<string, unknown>) };
     // The form shows defaults as values; do not write them into the YAML unless they were already there.
     for (const [key, def] of Object.entries({ columns: 12, spacing: 8, frame: "raised" })) if (value[key] === def && !(key in original)) delete value[key];
-    this.emit({ ...this.config!, ...(value as Partial<PanelConfig>) });
+    // the form holds the whole config: a key it dropped was cleared (a colour removed), so do not bring it back from the old config
+    this.emit({ ...(value as Partial<PanelConfig>), type: this.config!.type, cards: this.config!.cards } as PanelConfig);
   };
 
   private cardsChanged = (e: CustomEvent) => {
@@ -75,6 +76,7 @@ class RamsPanelEditor extends LitElement {
     const schema = [
       { name: "title", selector: { text: {} } },
       { type: "grid", name: "", schema: [num("columns", 1, 24), num("spacing", 0, 24), dropdown("frame", FRAMES)] },
+      { name: "background", selector: { color_rgb: {} } },
       { name: "screws", selector: { boolean: {} } },
       { name: "stretch", label: "Stretch to the full width", selector: { boolean: {} } },
       {

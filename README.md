@@ -14,7 +14,7 @@ Everything is editable in the HA visual editor. Status: in use. The editors and 
   - `rams-selector`: a knob or lever with one stop per option (a select, an input_select or an on/off switch)
   - `rams-artwork`, `rams-shelf`: cover pictures with a playing lamp and media keys
   - `rams-clock` (analogue or digital), `rams-list` (entities with state and optional keys), `rams-keypad` (alarm code entry)
-- Frames: none, outline, raised plate, and three displays: light by day and green at night, always green backlit, or black with yellow-green light.
+- Frames: none, outline, raised plate, and two displays: light by day and backlit at night, or black with yellow-green light.
 - Titles are printed below by default.
 
 ## The grid and the cell

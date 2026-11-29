@@ -16,8 +16,6 @@ Dieter Rams:
       rams-key-edge: "rgba(38, 18, 1, 0.35)"
       rams-lens: "#b9b3a6"            # warning LED, unlit
       rams-slot: "#2b2118"            # selector slot
-      rams-backlit-bg: "linear-gradient(180deg, #98a090 0%, #8b9385 55%, #7d8578 100%)"   # frame: backlit: grey-green by day; at night the lamps behind it show as pools of light along the top
-      rams-backlit-ink: "#12160f"
       rams-led-bg: "linear-gradient(180deg, #0a0b08 0%, #12140e 100%)"   # black display
       rams-led-ink: "#c6e63c"         # ... its yellow-green lights
       rams-red: "#c8362b"
@@ -63,5 +61,4 @@ Dieter Rams:
       rams-glow: "10px"
       # LCD: a dim grey with a hint of green, backlit; dark ink
       rams-lcd-bg: "radial-gradient(ellipse 16% 70% at 12.5% -12%, rgba(236, 248, 205, 0.42), rgba(236, 248, 205, 0) 72%), radial-gradient(ellipse 16% 70% at 37.5% -12%, rgba(236, 248, 205, 0.42), rgba(236, 248, 205, 0) 72%), radial-gradient(ellipse 16% 70% at 62.5% -12%, rgba(236, 248, 205, 0.42), rgba(236, 248, 205, 0) 72%), radial-gradient(ellipse 16% 70% at 87.5% -12%, rgba(236, 248, 205, 0.42), rgba(236, 248, 205, 0) 72%), linear-gradient(180deg, #98a090 0%, #8b9385 55%, #7d8578 100%)"
-      rams-backlit-bg: "radial-gradient(ellipse 16% 70% at 12.5% -12%, rgba(236, 248, 205, 0.42), rgba(236, 248, 205, 0) 72%), radial-gradient(ellipse 16% 70% at 37.5% -12%, rgba(236, 248, 205, 0.42), rgba(236, 248, 205, 0) 72%), radial-gradient(ellipse 16% 70% at 62.5% -12%, rgba(236, 248, 205, 0.42), rgba(236, 248, 205, 0) 72%), radial-gradient(ellipse 16% 70% at 87.5% -12%, rgba(236, 248, 205, 0.42), rgba(236, 248, 205, 0) 72%), linear-gradient(180deg, #98a090 0%, #8b9385 55%, #7d8578 100%)"
       rams-lcd-ink: "#12160f"

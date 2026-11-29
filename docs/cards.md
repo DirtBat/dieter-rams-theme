@@ -38,7 +38,7 @@ Not yet verified: on a real HA with real entities, phone and tablet widths, the 
 ## Iteration 2 (13 Nov 2026, local only, not pushed)
 
 - Light plate (#F5F4F0, caps white, fields #EAE9E3), outline on the panel plate, one base radius (6) with plate radius = radius + gap, `spacing` option on the panel (default 8).
-- `frame: none | outline | recessed | backlit | black | raised` on every piece and on the panel plate. `recessed` is the LCD that follows day and night (light by day, green backlit at night); `backlit` is that green backlit LCD at any time; `black` is a black field with yellow-green lights (tokens `rams-led-bg`, `rams-led-ink`; `rams-backlit-bg`, `rams-backlit-ink`). Defaults: panel raised, display recessed, artwork raised, others none.
+- `frame: none | outline | recessed | black | raised` on every piece and on the panel plate. `recessed` is the LCD that follows day and night (light by day, green backlit at night); `black` is a black field with yellow-green lights (tokens `rams-led-bg`, `rams-led-ink`). Defaults: panel raised, display recessed, artwork raised, others none.
 - Key: size follows the Layout tab (or columns/rows in a panel); a 1x2, 4x1 or 2x1 key is just a bigger key, the dish becomes a pill when the key carries text. `shape`: square, wide (a light pill, three times as wide as high) or round (a dome on a dark ring, always a circle). `label_position`: below (default), above, left, right or inside. `tone` colours the whole key; a colour from the state rules shows as a dot. The LED above lights on a warning (`alert_when` or an automatic warning); active (`selected_when`) keeps the key pressed in. `icon` is optional, with the standard HA icon picker. Removed: show_state, tone_style, size, align (old configs ignore them).
 - Warnings: red key + triangle. Automatic for binary sensors with problem-type device classes; `alert_when` overrides.
 - Actions: tap and hold on every piece and on the panel (panel action fires only where no piece handles the press). Default tap toggles toggleable domains, otherwise opens more-info.
@@ -119,7 +119,7 @@ Not yet verified: on a real HA with real entities, phone and tablet widths, the 
 - Button: `light: none` now draws no lamp and reserves no room above the key (`auto` still reserves it so keys in a row line up); `name: ""` prints no text (it used to fall back to the entity name); a wide key is the same light cap colour as the other keys and goes down, takes a tone and lights exactly like them (the `rams-graphite` tokens are gone).
 
 ## 2026-11-24 consistency pass (breaking changes)
-- Frame names in the editor are plain: Raised plate, and three displays (light by day and green at night; green backlit; black with yellow-green light). Stored values are unchanged.
+- Frame names in the editor are plain: Raised plate, and two displays (light by day and green at night; black with yellow-green light). Stored values are unchanged.
 - Dial: any arc, with a red mark and a target pointer. Selector: knob or lever, with the lamp option called "Lamps".
 - Lamps: the button, display and selector each label their `light` field for what it is. `light: none` and automatic without warning states show no lamp and take no room.
 - Titles default to below on every card. Pieces in a row align to the top; leftover space sits at the bottom.
@@ -150,4 +150,14 @@ The rules are in the project document "Rams cards: modular layout framework". In
 - Dial: new `setpoint_value`; number below or in the centre (below-left and below-right dropped); not mirrored (exception).
 - Selector: stop labels 10 px; lever slot on the centre line (labels mirrored); knob centred as a group (exception); lamp in its band against the knob (it was not shown before); swipe or turn the knob and slide the lever, as well as tap.
 - Clock: mirrored title band. List: every row 32 px (half a row and a gap), with or without keys. Artwork: caption is a label under the picture; the frame goes round the picture only.
-- Theme: backlight pools at night on the LCD and backlit frames.
+- Theme: backlight pools at night on the LCD.
+
+## 2026-11-29 fit, alignment, background
+- Panel: heights convert to HA rows with HA's own 8 px row gap, not the panel's `spacing` (a panel with spacing 16 no longer claims an extra row and spills out). A height set in HA's Layout tab (`grid_options.rows`) that is too small makes the panel shrink evenly to fit, never overflow.
+- Corners share one centre: the plate keeps its outer radius (14 px) and the pieces inside get that radius less the spacing (6 px at spacing 8, square at 14 and more).
+- Labels and lamps above or below sit on the band edges, not on the key, so they line up across a row (round, wide and square keys and displays alike). A ruler keeps its title close to the scale.
+- Ruler: asks the panel for more rows when its scale, labels and title do not fit the rows given.
+- Dial: the centre value is 24 px at most, and every gauge in one panel (nested panels included) shows it at the same size, the smallest that fits all. An arc round the bottom carries its value inside the bowl.
+- New `background` (colour picker) on panels and on pieces with a frame or face (display, dial, ruler, clock, list, shelf, keypad). Not on artwork, buttons, labels and selectors.
+- The always-on green backlit frame (`frame: backlit`) is dropped; a stored `backlit` shows as `recessed`.
+- Visibility: a piece inside a panel takes HA's `visibility` conditions in its YAML; a hidden piece collapses and the rest move up (HA's card wrapper hides it; to be confirmed in HA).

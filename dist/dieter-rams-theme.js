@@ -609,6 +609,10 @@ var __decorateClass$e = (decorators, target, key, kind) => {
   if (result) __defProp$9(target, key, result);
   return result;
 };
+function cssColour(v2) {
+  if (Array.isArray(v2) && v2.length >= 3) return `rgb(${v2[0]}, ${v2[1]}, ${v2[2]})`;
+  return typeof v2 === "string" && v2.trim() ? v2.trim() : void 0;
+}
 class Piece extends i {
   constructor() {
     super(...arguments);
@@ -619,7 +623,7 @@ class Piece extends i {
     this.lastRows = 0;
   }
   setConfig(config) {
-    this.config = config;
+    this.config = (config == null ? void 0 : config.frame) === "backlit" ? { ...config, frame: "recessed" } : config;
   }
   /** True when this piece handles taps itself, so the panel's own action stays out of the way. */
   actionable() {
@@ -631,13 +635,18 @@ class Piece extends i {
     return void 0;
   }
   willUpdate(changed) {
-    var _a2;
+    var _a2, _b;
     const signal = this.signal();
     if (signal) this.setAttribute("signal", signal);
     else this.removeAttribute("signal");
     if (!changed.has("config")) return;
     this.setAttribute("frame", this.hostFrame ? ((_a2 = this.config) == null ? void 0 : _a2.frame) ?? this.defaultFrame : "none");
     this.toggleAttribute("actionable", this.actionable());
+    const bg = cssColour((_b = this.config) == null ? void 0 : _b.background);
+    this.toggleAttribute("bg", !!bg);
+    this.toggleAttribute("faced", !this.hostFrame);
+    if (bg) this.style.setProperty("--_bgc", bg);
+    else this.style.removeProperty("--_bgc");
     if (this.minRows || this.honourRows && this.rowsSet() !== void 0) {
       const n3 = this.rowsSet() ?? 1;
       const min = `calc(var(--_row) * ${n3} + var(--_gap) * ${n3 - 1})`;
@@ -847,10 +856,6 @@ const tokens = i$3`
     --_lcd-bg: var(--rams-lcd-bg, var(--_field));
     --_lcd-ink: var(--rams-lcd-ink, var(--_ink));
     --_lcd-muted: color-mix(in srgb, var(--_lcd-ink) 72%, transparent);
-    /* the green backlit LCD, as the recessed field is at night: a dim grey-green, lighter at the top where the backlight is, dark ink */
-    /* the backlit LCD: grey-green; the theme adds pools of light along the top edge at night */
-    --_backlit-bg: var(--rams-backlit-bg, linear-gradient(180deg, #98a090 0%, #8b9385 55%, #7d8578 100%));
-    --_backlit-ink: var(--rams-backlit-ink, #12160f);
     /* the black display: a black field with yellow-green lights, like a vintage radio tuner */
     --_led-bg: var(--rams-led-bg, linear-gradient(180deg, #0a0b08 0%, #12140e 100%));
     --_led-ink: var(--rams-led-ink, #c6e63c);
@@ -864,13 +869,14 @@ const tokens = i$3`
   /* Frame: the piece's own box. The base class reflects config.frame to the host attribute. */
   :host([frame="outline"]),
   :host([frame="recessed"]),
-  :host([frame="backlit"]),
   :host([frame="black"]),
   :host([frame="raised"]) {
     border: var(--_border);
     border-radius: var(--_radius);
     padding: 0 var(--_fpad, var(--_gap));
   }
+  /* Your own background on a piece that draws its frame on the host. */
+  :host([bg]:not([faced])) { background: var(--_bgc); border-radius: var(--_radius); }
   /* A signalled piece takes the tone as --_sig; the piece itself decides what to fill (the display fills its face). */
   :host([signal="red"]) { --_sig: var(--_alert); }
   :host([signal="orange"]) { --_sig: var(--_orange); }
@@ -880,7 +886,6 @@ const tokens = i$3`
   :host([actionable]) { cursor: pointer; }
   :host([frame="recessed"]) { background: var(--_lcd-bg); color: var(--_lcd-ink); --_ink: var(--_lcd-ink); --_muted: var(--_lcd-muted); box-shadow: var(--_inset); }
   :host([frame="raised"]) { background: var(--_cap); box-shadow: var(--_raised); }
-  :host([frame="backlit"]) { background: var(--_backlit-bg); color: var(--_backlit-ink); --_ink: var(--_backlit-ink); --_muted: color-mix(in srgb, var(--_backlit-ink) 72%, transparent); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45), inset 0 3px 6px -2px rgba(255, 255, 255, 0.25); }
   :host([frame="black"]) { background: var(--_led-bg); color: var(--_led-ink); --_ink: var(--_led-ink); --_muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); --_lcd-ink: var(--_led-ink); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 255, 0.35); text-shadow: 0 0 6px color-mix(in srgb, var(--_led-ink) 40%, transparent); }
 `;
 const keyStyles = i$3`
@@ -1002,8 +1007,9 @@ const LABELS = {
 const capital = (t2) => t2.charAt(0).toUpperCase() + t2.slice(1);
 const computeLabel = (s2) => s2.label ?? LABELS[s2.name] ?? capital(s2.name.replace(/_/g, " "));
 const HELPERS = {
+  background: "Your own colour for the box (frame or face). Leave empty for the theme's colour. Pick a colour the text stays readable on.",
   light: "The lamp above the key. Automatic shows a lamp only when you set warning states; None shows no lamp and takes no room; the others always show it.",
-  frame: "How the box looks. The three displays are for screens: light by day and green at night, always green backlit, or black with yellow-green light.",
+  frame: "How the box looks. The two displays are for screens: light by day and backlit at night, or black with yellow-green light.",
   title_position: "Where the title is printed. Default: below.",
   adjust_by: "Thermostats only: a tap changes the target temperature by this much, for example 0.5. For anything else use a tap action.",
   kind: "Optional. Only the items of this kind (for example radio or album); empty shows all.",
@@ -1037,16 +1043,17 @@ const dropdown = (name, options, extra = {}) => ({
   ...extra,
   selector: { select: { mode: "dropdown", options: options.map(([value, label]) => ({ value, label })) } }
 });
-const FRAMES = [["none", "None"], ["outline", "Outline"], ["raised", "Raised plate"], ["recessed", "Display: light by day, green at night"], ["backlit", "Display: green backlit, day and night"], ["black", "Display: black with yellow-green light"]];
+const FRAMES = [["none", "None"], ["outline", "Outline"], ["raised", "Raised plate"], ["recessed", "Display: light by day, green at night"], ["black", "Display: black with yellow-green light"]];
 const SIZES$1 = [["small", "Small"], ["medium", "Medium"], ["large", "Large"]];
-const layoutFields = (frame = true) => [
+const layoutFields = (frame = true, background = frame) => [
   {
     type: "expandable",
     name: "",
     title: "Size in panel",
     schema: [{ type: "grid", name: "", schema: [num$1("columns", 1, 24), num$1("rows", 0.5, 24, { step: 0.5 })] }]
   },
-  ...frame ? [dropdown("frame", FRAMES)] : []
+  ...frame ? [dropdown("frame", FRAMES)] : [],
+  ...background ? [{ name: "background", selector: { color_rgb: {} } }] : []
 ];
 const actionFields = () => [
   { name: "tap_action", selector: { ui_action: {} } },
@@ -1205,16 +1212,19 @@ function layoutCell(i2) {
   const cx = obj.x + obj.w / 2;
   const cy = obj.y + obj.h / 2;
   const out = { key, u: u2, cut };
+  const edge = shape === "fill" && i2.objectHeight !== void 0 ? obj : area;
+  const top = edge.y;
+  const bottom = edge.y + edge.h;
   if (lamp) {
-    if (lamp === "above") out.lamp = { cx, cy: obj.y - S2 - 4 };
-    else if (lamp === "below") out.lamp = { cx, cy: obj.y + obj.h + S2 + 4 };
+    if (lamp === "above") out.lamp = { cx, cy: top - S2 - 4 };
+    else if (lamp === "below") out.lamp = { cx, cy: bottom + S2 + 4 };
     else if (lamp === text) out.lamp = { cx: lamp === "left" ? kpx - S2 - 4 : kpx + kpw + S2 + 4, cy };
     else out.lamp = { cx: lamp === "left" ? area.x - S2 - 4 : area.x + area.w + S2 + 4, cy };
   }
   if (text) {
     const lampHere = lamp === text ? LB : 0;
     if (vertical(text)) {
-      const y3 = text === "above" ? obj.y - lampHere - TB : obj.y + obj.h + lampHere + (TB - BAND);
+      const y3 = text === "above" ? top - lampHere - TB : bottom + lampHere + (TB - BAND);
       out.text = { x: 0, y: y3, w: W, h: BAND, align: "center" };
     } else if (text === "left") {
       out.text = { x: 0, y: cy - BAND / 2, w: Math.max(0, kpx - lampHere - S2), h: BAND, align: "right" };
@@ -1435,11 +1445,11 @@ const faceStyles = i$3`
   .left .outer, .right .outer { max-width: 40%; }
   .face { flex: 1; min-width: 0; min-height: 0; box-sizing: border-box; }
   .left .face, .right .face { align-self: stretch; }
-  .face.outline, .face.recessed, .face.backlit, .face.black, .face.raised { border: var(--_border); border-radius: var(--_radius); padding: 0 var(--_gap); }
+  :host([bg]) .face { background: var(--_bgc); }
+  .face.outline, .face.recessed, .face.black, .face.raised { border: var(--_border); border-radius: var(--_radius); padding: 0 var(--_gap); }
   .face.outline { background: transparent; }
   .face.raised { background: var(--_cap); box-shadow: var(--_raised); }
   .face.recessed { background: var(--_lcd-bg); color: var(--_lcd-ink); --_ink: var(--_lcd-ink); --_muted: var(--_lcd-muted); box-shadow: var(--_inset); }
-  .face.backlit { background: var(--_backlit-bg); color: var(--_backlit-ink); --_ink: var(--_backlit-ink); --_muted: color-mix(in srgb, var(--_backlit-ink) 72%, transparent); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45), inset 0 3px 6px -2px rgba(255, 255, 255, 0.25); }
   .face.black { background: var(--_led-bg); color: var(--_led-ink); --_ink: var(--_led-ink); --_muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8); text-shadow: 0 0 6px color-mix(in srgb, var(--_led-ink) 40%, transparent); }
   .face.sig { background: var(--_sig); color: var(--_ink-on); --_ink: var(--_ink-on); --_muted: color-mix(in srgb, var(--_ink-on) 78%, transparent); border-radius: var(--_radius); box-shadow: 0 0 calc(var(--_glow) * 1.5) color-mix(in srgb, var(--_sig) 50%, transparent); }
 `;
@@ -2609,7 +2619,7 @@ class RamsPanelEditor extends i {
       const original = this.config;
       const value = { ...e2.detail.value };
       for (const [key, def] of Object.entries({ columns: 12, spacing: 8, frame: "raised" })) if (value[key] === def && !(key in original)) delete value[key];
-      this.emit({ ...this.config, ...value });
+      this.emit({ ...value, type: this.config.type, cards: this.config.cards });
     };
     this.cardsChanged = (e2) => {
       e2.stopPropagation();
@@ -2650,6 +2660,7 @@ class RamsPanelEditor extends i {
     const schema = [
       { name: "title", selector: { text: {} } },
       { type: "grid", name: "", schema: [num$1("columns", 1, 24), num$1("spacing", 0, 24), dropdown("frame", FRAMES)] },
+      { name: "background", selector: { color_rgb: {} } },
       { name: "screws", selector: { boolean: {} } },
       { name: "stretch", label: "Stretch to the full width", selector: { boolean: {} } },
       {
@@ -2710,7 +2721,7 @@ let RamsPanel = class extends Piece {
     this.press = new Press(this, () => this.config);
     this.needed = 1;
     this.fit = () => {
-      var _a2, _b, _c, _d, _e, _f, _g, _h;
+      var _a2, _b, _c, _d, _e, _f, _g, _h, _i, _j;
       const plate = (_a2 = this.shadowRoot) == null ? void 0 : _a2.querySelector(".plate");
       const grid = (_b = this.shadowRoot) == null ? void 0 : _b.querySelector(".grid");
       if (!plate || !grid) return;
@@ -2737,6 +2748,8 @@ let RamsPanel = class extends Piece {
         if (plate.style.minHeight !== h22) plate.style.minHeight = h22;
         return;
       }
+      const haGap = px(getComputedStyle(this).getPropertyValue("--row-gap")) || BASE_GAP;
+      const natural = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth) + titled + grid.offsetHeight;
       let zoom = 1;
       if (!((_g = this.config) == null ? void 0 : _g.stretch)) {
         const cols = ((_h = this.config) == null ? void 0 : _h.columns) ?? 12;
@@ -2744,13 +2757,25 @@ let RamsPanel = class extends Piece {
         const room = this.clientWidth;
         if (room > 0 && room < want - 0.5) zoom = room / want;
       }
+      const set = (_j = (_i = this.config) == null ? void 0 : _i.grid_options) == null ? void 0 : _j.rows;
+      const fixed = typeof set === "number" ? set * row + (set - 1) * haGap : 0;
+      if (fixed && natural * zoom > fixed + 0.5) zoom = fixed / natural;
       const z2 = zoom === 1 ? "" : String(zoom);
       if (plate.style.zoom !== z2) plate.style.zoom = z2;
-      const natural = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth) + titled + grid.offsetHeight;
-      const n3 = Math.max(1, Math.ceil((natural * zoom - 0.5 + gap) / (row + gap)));
+      const n3 = typeof set === "number" ? set : Math.max(1, Math.ceil((natural * zoom - 0.5 + haGap) / (row + haGap)));
       this.needed = n3;
-      const h2 = `${(n3 * row + (n3 - 1) * gap) / zoom}px`;
+      const h2 = `${(n3 * row + (n3 - 1) * haGap) / zoom}px`;
       if (plate.style.minHeight !== h2) plate.style.minHeight = h2;
+    };
+    this.valueSizes = /* @__PURE__ */ new Map();
+    this.onValueSize = (e2) => {
+      if (this.hasAttribute("nested")) return;
+      const dial = e2.composedPath()[0];
+      this.valueSizes.set(dial, e2.detail.size);
+      for (const d2 of [...this.valueSizes.keys()]) if (!d2.isConnected) this.valueSizes.delete(d2);
+      const cap = Math.min(...this.valueSizes.values());
+      for (const d2 of this.valueSizes.keys()) if (d2.valueCap !== cap) d2.valueCap = cap;
+      e2.stopPropagation();
     };
     this.onRows = (e2) => {
       const card = e2.composedPath().find((n3) => n3.localName === "hui-card");
@@ -2806,7 +2831,7 @@ let RamsPanel = class extends Piece {
     }
     const gap = ((_a2 = this.config) == null ? void 0 : _a2.spacing) ?? BASE_GAP;
     this.style.setProperty("--rams-gap", `${gap}px`);
-    this.style.setProperty("--rams-radius", `${Math.max(2, BASE_RADIUS + (gap - BASE_GAP) / 2)}px`);
+    this.style.setProperty("--rams-radius", `${Math.max(0, BASE_RADIUS + BASE_GAP - gap)}px`);
   }
   /** True when this panel sits inside another panel (through hui-card and shadow roots). */
   isNested() {
@@ -2846,7 +2871,7 @@ let RamsPanel = class extends Piece {
     const screws = !!c2.screws && frame !== "none" && !this.hasAttribute("nested");
     const studs = !c2.stretch;
     const centred = this.rowsSet() === void 0;
-    return b`<div class="plate f-${frame} ${screws ? "screwed" : ""} ${studs ? "studs" : ""} ${centred ? "centred" : ""}" @rams-rows=${this.onRows} @click=${this.onClick} @pointerdown=${this.onDown} @pointerup=${this.press.up} @pointerleave=${this.press.up}>
+    return b`<div style=${cssColour(c2.background) && frame !== "none" ? `background: ${cssColour(c2.background)}` : ""} class="plate f-${frame} ${screws ? "screwed" : ""} ${studs ? "studs" : ""} ${centred ? "centred" : ""}" @rams-rows=${this.onRows} @rams-value-size=${this.onValueSize} @click=${this.onClick} @pointerdown=${this.onDown} @pointerup=${this.press.up} @pointerleave=${this.press.up}>
       ${screws ? b`<i class="screw tl"></i><i class="screw tr"></i><i class="screw bl"></i><i class="screw br"></i>` : A}
       ${c2.title ? b`<div class="title">${c2.title}</div>` : A}
       <div class="grid" style="grid-template-columns: repeat(${cols}, ${studs ? "minmax(0, var(--_half))" : "minmax(0, 1fr)"})">
@@ -2865,9 +2890,8 @@ RamsPanel.styles = [
   tokens,
   i$3`
       .plate { display: flex; flex-direction: column; justify-content: flex-start; box-sizing: border-box; height: 100%; padding: var(--_gap); border-radius: calc(var(--_radius) + var(--_gap)); }
-      .plate.f-outline, .plate.f-recessed, .plate.f-backlit, .plate.f-black, .plate.f-raised { background: var(--_plate); border: var(--_border); }
+      .plate.f-outline, .plate.f-recessed, .plate.f-black, .plate.f-raised { background: var(--_plate); border: var(--_border); }
       .plate.f-recessed { background: var(--_lcd-bg); color: var(--_lcd-ink); --_ink: var(--_lcd-ink); --_muted: var(--_lcd-muted); --rams-ink: var(--_lcd-ink); --rams-muted: var(--_lcd-muted); box-shadow: var(--_inset); }
-      .plate.f-backlit { background: var(--_backlit-bg); color: var(--_backlit-ink); --_ink: var(--_backlit-ink); --_muted: color-mix(in srgb, var(--_backlit-ink) 72%, transparent); --rams-ink: var(--_backlit-ink); --rams-muted: color-mix(in srgb, var(--_backlit-ink) 72%, transparent); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45), inset 0 3px 6px -2px rgba(255, 255, 255, 0.25); }
       .plate.f-black { background: var(--_led-bg); color: var(--_led-ink); --_ink: var(--_led-ink); --_muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); --rams-ink: var(--_led-ink); --rams-muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 255, 0.35); text-shadow: 0 0 6px color-mix(in srgb, var(--_led-ink) 40%, transparent); }
       .plate.f-raised { box-shadow: var(--_raised); }
       .plate.screwed { position: relative; padding: calc(var(--_gap) + 18px); }
@@ -3033,6 +3057,7 @@ let RamsRuler = class extends Piece {
   /** The scale with its labels and reading is the object: centred in the cell, the title attached to it by the cell rules. */
   measure() {
     var _a2;
+    const vertical2 = (x2) => x2.orientation === "vertical";
     const c2 = this.config;
     const el = this.renderRoot.querySelector(".cell");
     if (!c2 || !el) return;
@@ -3050,6 +3075,11 @@ let RamsRuler = class extends Piece {
       objectHeight: c2.orientation === "vertical" ? void 0 : wrap == null ? void 0 : wrap.offsetHeight
     });
     if (JSON.stringify(next) !== JSON.stringify(this.cell)) this.cell = next;
+    if (!vertical2(c2) && wrap) {
+      const band = title === "above" || title === "below" ? 2 * (16 + 8) : 0;
+      const need = this.rowsFor(wrap.offsetHeight + band);
+      this.reportRows(Math.max(need, this.rowsSet() ?? 1));
+    }
   }
   render() {
     var _a2;
@@ -3173,7 +3203,7 @@ let RamsArtwork = class extends Piece {
         { name: "controls", selector: { boolean: {} } },
         dropdown("proportion", [["square", "Square"], ["4:3", "4:3"], ["3:2", "3:2"], ["16:9", "16:9"], ["3:4", "3:4 portrait"], ["2:3", "2:3 portrait"]]),
         { name: "screen", selector: { boolean: {} } },
-        ...layoutFields(),
+        ...layoutFields(true, false),
         ...actionFields()
       ],
       computeLabel,
@@ -3698,7 +3728,7 @@ RamsKeypad.styles = [
   i$3`
       :host { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; }
       /* a framed keypad has the same margin above and below as at the sides */
-      :host([frame="outline"]), :host([frame="recessed"]), :host([frame="backlit"]), :host([frame="black"]), :host([frame="raised"]) { padding-block: var(--_gap); }
+      :host([frame="outline"]), :host([frame="recessed"]), :host([frame="black"]), :host([frame="raised"]) { padding-block: var(--_gap); }
       /* one centred block: the screen and the keys share the same width and margins (12px all round) */
       .pad { box-sizing: border-box; padding: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: var(--_row); gap: var(--_gap); width: min(100%, calc(3 * var(--_row) + 2 * var(--_gap) + 24px)); margin: 0 auto; }
       .key:disabled { opacity: 0.4; pointer-events: none; }
@@ -3880,6 +3910,7 @@ var __decorateClass = (decorators, target, key, kind) => {
   return result;
 };
 const rad = (deg) => deg * Math.PI / 180;
+const VALUE_SIZE = 24;
 const at = (deg, r2) => [r2 * Math.sin(rad(deg)), -r2 * Math.cos(rad(deg))];
 const MINOR = 7;
 const MAJOR = 12;
@@ -3894,6 +3925,7 @@ let RamsDial = class extends Piece {
     super();
     this.press = new Press(this, () => this.actionable() ? this.config : void 0);
     this.honourRows = true;
+    this.lastNatural = 0;
     this.room = { w: 0, h: 0 };
     this.origin = [0, 0];
     this.onDown = (e2) => {
@@ -4132,29 +4164,37 @@ let RamsDial = class extends Piece {
     };
   }
   /** Where the centred number goes: for a half circle or less, centred between the arc's ends with its bottom on the line between them, as large as fits inside the scale; for a bigger arc, the middle of the circle. */
-  numberBox(r2) {
+  numberBox(r2, capped = true) {
     var _a2;
+    const cap = capped && this.valueCap ? this.valueCap : VALUE_SIZE;
     const [a0, a1] = this.angles();
     const text = this.centred ?? "";
     const unit = ((_a2 = this.config) == null ? void 0 : _a2.unit) ? this.config.unit.length * 7 + 6 : 0;
     const wide = (s2) => text.length * s2 * 0.58 + unit;
     const fit = (chord2) => Math.max(0, (chord2 - unit) / Math.max(1, text.length * 0.58));
     if (a1 - a0 > 180) {
-      const size2 = Math.max(14, Math.min(48, r2 * 0.55, fit(r2 * 1.3)));
+      const size2 = Math.max(14, Math.min(cap, r2 * 0.55, fit(r2 * 1.3)));
       return { x: 0, y: 0, size: size2, w: wide(size2) };
     }
+    const down = Math.cos(rad((a0 + a1) / 2)) < 0;
     const x2 = (at(a0, r2)[0] + at(a1, r2)[0]) / 2;
-    const base = Math.max(at(a0, r2)[1], at(a1, r2)[1]);
-    const inner = Math.min(...[a0, a1, ...a0 < 0 && a1 > 0 ? [0] : []].map((a2) => at(a2, r2 - MAJOR)[1]));
-    const room = base - inner;
+    const ys = [at(a0, r2)[1], at(a1, r2)[1]];
+    const base = down ? Math.min(...ys) : Math.max(...ys);
+    const crest = [a0, a1, ...[0, 180, 360, -180].filter((k2) => a0 < k2 && k2 < a1)].map((a2) => at(a2, r2 - MAJOR)[1]);
+    const room = down ? Math.max(...crest) - base : base - Math.min(...crest);
     const chord = Math.abs(at(a1, r2)[0] - at(a0, r2)[0]) - 2 * MAJOR;
-    const size = Math.max(12, Math.min(48, r2 * 0.6, room * 0.85, fit(chord * 0.92)));
-    return { x: x2, y: base - size * 0.36, size, w: wide(size) };
+    const size = Math.max(12, Math.min(cap, room * 0.85, fit(chord * 0.92)));
+    return { x: x2, y: down ? base + size * 0.5 : base - size * 0.36, size, w: wide(size) };
   }
   /** The number in the centre of the gauge: in the middle of the arc, or for a half circle or less, in the middle of the half disc. */
   centreNumber(r2, text) {
     const c2 = this.config;
     const [a0, a1] = this.angles();
+    const natural = this.numberBox(r2, false).size;
+    if (Math.abs(natural - this.lastNatural) > 0.5) {
+      this.lastNatural = natural;
+      this.dispatchEvent(new CustomEvent("rams-value-size", { detail: { size: natural }, bubbles: true, composed: true }));
+    }
     const { x: x2, y: y3, size } = this.numberBox(r2);
     return w$1`<text class="cnum" x=${x2} y=${y3} text-anchor="middle" dominant-baseline="central" style="font-size:${size}px">${text}${c2.unit ? w$1`<tspan class="cunit" dx="3">${c2.unit}</tspan>` : A}</text>`;
   }
@@ -4202,7 +4242,6 @@ RamsDial.styles = [
   tokens,
   faceStyles,
   i$3`
-      :host([frame="backlit"]) { background: var(--_backlit-bg); color: var(--_backlit-ink); --_ink: var(--_backlit-ink); --_muted: color-mix(in srgb, var(--_backlit-ink) 72%, transparent); }
       :host([frame="black"]) { background: var(--_led-bg); color: var(--_led-ink); --_ink: var(--_led-ink); --_muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); }
       :host([frame="recessed"]) { background: var(--_lcd-bg); color: var(--_lcd-ink); --_ink: var(--_lcd-ink); --_muted: var(--_lcd-muted); }
       .dial { height: 100%; min-height: max(72px, var(--_min, 0px)); display: flex; flex-direction: column; }
@@ -4231,11 +4270,14 @@ __decorateClass([
 ], RamsDial.prototype, "drag", 2);
 __decorateClass([
   r()
+], RamsDial.prototype, "valueCap", 2);
+__decorateClass([
+  r()
 ], RamsDial.prototype, "room", 2);
 RamsDial = __decorateClass([
   t("rams-dial")
 ], RamsDial);
-console.info(`%c RAMS CARDS %c built ${"2026-11-28 19:17 UTC"}`, "background:#261201;color:#fff", "");
+console.info(`%c RAMS CARDS %c built ${"2026-11-29 10:39 UTC"}`, "background:#261201;color:#fff", "");
 const w = window;
 w.customCards = w.customCards ?? [];
 w.customCards.push(

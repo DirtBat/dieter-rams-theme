@@ -6,6 +6,12 @@ import type { Frame, Hass, PieceConfig } from "./types";
  * Base class for every piece. Holds hass and config, reflects the frame to the host,
  * and reports data-driven heights to the enclosing panel.
  */
+/** A colour from the picker ([r, g, b]) or written by hand (any CSS colour), as CSS; undefined when unset. */
+export function cssColour(v: unknown): string | undefined {
+  if (Array.isArray(v) && v.length >= 3) return `rgb(${v[0]}, ${v[1]}, ${v[2]})`;
+  return typeof v === "string" && v.trim() ? v.trim() : undefined;
+}
+
 export abstract class Piece<C extends PieceConfig> extends LitElement {
   @property({ attribute: false }) hass?: Hass;
   @property({ attribute: false }) protected config?: C;
@@ -20,7 +26,8 @@ export abstract class Piece<C extends PieceConfig> extends LitElement {
   protected honourRows = false;
 
   setConfig(config: C): void {
-    this.config = config;
+    // The green backlit display was dropped (unused): a stored "backlit" shows as the day/night display.
+    this.config = (config as { frame?: string })?.frame === "backlit" ? ({ ...config, frame: "recessed" } as C) : config;
   }
 
   /** True when this piece handles taps itself, so the panel's own action stays out of the way. */
@@ -41,6 +48,12 @@ export abstract class Piece<C extends PieceConfig> extends LitElement {
     if (!changed.has("config")) return;
     this.setAttribute("frame", this.hostFrame ? (this.config?.frame ?? this.defaultFrame) : "none");
     this.toggleAttribute("actionable", this.actionable());
+    // Your own background: on the host for pieces that draw their frame on it, on the face for the others (set in face styles).
+    const bg = cssColour(this.config?.background);
+    this.toggleAttribute("bg", !!bg);
+    this.toggleAttribute("faced", !this.hostFrame);
+    if (bg) this.style.setProperty("--_bgc", bg);
+    else this.style.removeProperty("--_bgc");
     if (this.minRows || (this.honourRows && this.rowsSet() !== undefined)) {
       const n = this.rowsSet() ?? 1;
       const min = `calc(var(--_row) * ${n} + var(--_gap) * ${n - 1})`;
