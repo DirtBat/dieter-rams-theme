@@ -32,7 +32,7 @@ export class RamsPanel extends Piece<PanelConfig> {
   static styles = [
     tokens,
     css`
-      .plate { display: flex; flex-direction: column; justify-content: flex-start; box-sizing: border-box; height: 100%; padding: var(--_gap); border-radius: calc(var(--_radius) + var(--_gap)); }
+      .plate { display: flex; flex-direction: column; justify-content: flex-start; box-sizing: border-box; height: 100%; padding: var(--_gap); border-radius: calc(var(--_radius) + var(--_gap) + 1px); } /* + the 1 px border: the pieces inside are gap + 1 px in, so all corners share one centre */
       .plate.f-outline, .plate.f-recessed, .plate.f-black, .plate.f-raised { background: var(--_plate); border: var(--_border); }
       .plate.f-recessed { background: var(--_lcd-bg); color: var(--_lcd-ink); --_ink: var(--_lcd-ink); --_muted: var(--_lcd-muted); --rams-ink: var(--_lcd-ink); --rams-muted: var(--_lcd-muted); box-shadow: var(--_inset); }
       .plate.f-black { background: var(--_led-bg); color: var(--_led-ink); --_ink: var(--_led-ink); --_muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); --rams-ink: var(--_led-ink); --rams-muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 255, 0.35); text-shadow: 0 0 6px color-mix(in srgb, var(--_led-ink) 40%, transparent); }
@@ -47,18 +47,21 @@ export class RamsPanel extends Piece<PanelConfig> {
       .plate.f-none { padding: 0; border-radius: 0; }
       /* the title takes exactly one half row and its gap, so the grid below stays on the outer grid's lines */
       .title { flex: none; box-sizing: border-box; height: calc((var(--_row) - var(--_gap)) / 2); margin-bottom: var(--_gap); padding: 0; display: flex; align-items: center; font-size: 10px; line-height: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); }
-      /* square studs: the panel is as wide as its columns and sits centred; on a screen too narrow the columns shrink */
-      .plate.studs { width: max-content; margin-inline: auto; }
-      /* height left to the content (auto): the pieces sit in the middle of the plate; a height you set leaves the space below */
-      .plate.centred .grid { margin-block: auto; }
-      /* the title travels with the pieces, so it stays directly above them */
-      .plate.centred .title { margin-top: auto; }
-      .plate.centred .title + .grid { margin-top: 0; }
+      /* the plate always fills the card HA gives it; the body (title and pieces) sits inside, and shrinks evenly when it does not fit */
+      .plate { position: relative; }
+      .body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+      .body.scaled { position: absolute; flex: none; transform-origin: 0 0; }
+      /* square studs: the pieces are as wide as their columns and sit centred in the plate */
+      .plate.studs .body:not(.scaled) { width: max-content; max-width: 100%; margin-inline: auto; }
+      /* height left to the content (auto): HA rounds the card up to whole rows; that spare height is shared out between the rows,
+         so the margin stays the same on all four sides and the frame still fills the card. A height you set leaves the space below. */
+      .plate.centred .body:not(.scaled) .grid { flex: 1 1 auto; align-content: space-between; }
       /* the grid counts in half rows: two of them and the gap between make one row, so a label (half a row) and a whole row line up */
       .grid { --_half: calc((var(--_row) - var(--_gap)) / 2); display: grid; gap: var(--_gap); grid-auto-rows: var(--_half); }
       /* A panel inside a panel draws its frame in the surrounding gap, so its grid continues the outer grid's lines. */
       :host([nested]) .plate { width: auto; max-width: none; margin: calc(var(--_gap) / -2); padding: calc(var(--_gap) / 2 - 1px); height: calc(100% + var(--_gap)); border-radius: calc(var(--_radius) + var(--_gap) / 2); }
       :host([nested]) .plate.f-none { margin: 0; padding: 0; height: 100%; }
+      :host([nested]) .plate.studs .body { width: auto; margin-inline: 0; }
       hui-card { min-width: 0; }
     `,
   ];
@@ -123,6 +126,12 @@ export class RamsPanel extends Piece<PanelConfig> {
     return false;
   }
 
+  /** A height you set leaves the spare space below; otherwise the pieces sit in the middle. On a dashboard the height is HA's Layout tab
+   * (grid_options rows); inside a panel it is the panel's own rows. The panel's own rows do not anchor a panel on the dashboard. */
+  private heightSet(): boolean {
+    return this.hasAttribute("nested") ? typeof this.config?.rows === "number" : typeof this.config?.grid_options?.rows === "number";
+  }
+
   private watcher?: ResizeObserver;
 
   /**
@@ -146,9 +155,12 @@ export class RamsPanel extends Piece<PanelConfig> {
     const gap = px(cs.getPropertyValue("--_gap")) || 8;
     const half = (row - gap) / 2;
     const titled = title ? title + gap : 0;
+    // the grid's own height (its tracks and gaps), not the height it is stretched to when spare space is shared out
+    const tracks = getComputedStyle(grid).gridTemplateRows.split(" ").map(px).filter((v) => v > 0);
+    const gridH = tracks.length ? tracks.reduce((a, b) => a + b, 0) + (tracks.length - 1) * px(getComputedStyle(grid).rowGap) : grid.offsetHeight;
     if (nested) {
       // Inside a panel: the frame sits in the gap, so the content alone counts, in half rows. Rows set by the user are exact.
-      const halves = Math.max(1, Math.round(((titled + grid.offsetHeight) + gap) / (half + gap)));
+      const halves = Math.max(1, Math.round(((titled + gridH) + gap) / (half + gap)));
       const span = typeof this.config?.rows === "number" ? this.config.rows : halves / 2;
       this.needed = span;
       this.reportRows(span);
@@ -159,40 +171,40 @@ export class RamsPanel extends Piece<PanelConfig> {
     }
     // HA's own grid: its gap between rows (8 px), not the panel's spacing, decides how heights convert to rows.
     const haGap = px(getComputedStyle(this).getPropertyValue("--row-gap")) || BASE_GAP;
-    const natural = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth) + titled + grid.offsetHeight;
-    // Square studs on a screen too narrow: the whole panel shrinks evenly (columns, rows, gaps and text), so cells stay square.
-    const room = this.clientWidth;
-    let zoom = 1;
-    let width = room; // the plate's own (unscaled) width
-    if (!this.config?.stretch) {
-      const cols = this.config?.columns ?? 12;
-      width = cols * (half + gap) - gap + px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth);
-      if (room > 0 && room < width - 0.5) zoom = room / width;
-    }
-    // A height set in HA's layout (grid_options rows) that is too small for the content: the panel shrinks evenly to fit, never spills out.
+    const body = this.shadowRoot!.querySelector<HTMLElement>(".body")!;
+    const padX = px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth);
+    const padY = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth);
+    const content = titled + gridH; // unscaled: a transform does not change layout sizes
+    const innerW = Math.max(0, this.clientWidth - padX);
+    // Square studs: the pieces want their columns' width; on a card too narrow they shrink evenly, so cells stay square.
+    const cols = this.config?.columns ?? 12;
+    const studsW = cols * (half + gap) - gap;
+    let scale = 1;
+    if (!this.config?.stretch && innerW > 0 && innerW < studsW - 0.5) scale = innerW / studsW;
+    // A height set in HA's layout (grid_options rows): the plate fills it; content too tall for it shrinks evenly to fit.
     const set = this.config?.grid_options?.rows;
     const fixed = typeof set === "number" ? set * row + (set - 1) * haGap : 0;
-    if (fixed && natural * zoom > fixed + 0.5) zoom = fixed / natural;
-    // HA sizes a section in whole rows: round the plate up to whole rows (as drawn, after any shrink) so it never overlaps the next card.
-    const n = typeof set === "number" ? set : Math.max(1, Math.ceil((natural * zoom - 0.5 + haGap) / (row + haGap)));
+    if (fixed && padY + content * scale > fixed + 0.5) scale = Math.max(0.1, (fixed - padY) / content);
+    // HA sizes a section in whole rows: the plate is a whole number of rows, so it never overlaps the next card.
+    const n = typeof set === "number" ? set : Math.max(1, Math.ceil((padY + content * scale - 0.5 + haGap) / (row + haGap)));
     this.needed = n;
     const drawn = n * row + (n - 1) * haGap;
-    // The shrink is a scale transform, not CSS zoom: the pieces lay out at full size, so every browser measures them the same way
-    // and keys keep their proportions; the scaled plate sits centred, and the card keeps the height HA gives it.
-    const shrink = zoom < 1 && room > 0;
-    const set_ = (el: HTMLElement, k: string, v: string) => { if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); };
-    set_(this, "height", shrink ? `${drawn}px` : "");
-    set_(this, "position", shrink ? "relative" : "");
-    set_(plate, "position", shrink ? "absolute" : "");
-    set_(plate, "top", shrink ? "0" : "");
-    set_(plate, "left", shrink ? `${(room - width * zoom) / 2}px` : "");
-    set_(plate, "width", shrink ? `${width}px` : "");
-    set_(plate, "height", shrink ? `${drawn / zoom}px` : "");
-    set_(plate, "margin", shrink ? "0" : "");
-    set_(plate, "transform", shrink ? `scale(${zoom})` : "");
-    set_(plate, "transform-origin", shrink ? "0 0" : "");
-    set_(plate, "zoom", "");
-    set_(plate, "min-height", `${drawn / zoom}px`);
+    const h = `${drawn}px`;
+    if (plate.style.minHeight !== h) plate.style.minHeight = h;
+    if (plate.style.zoom) plate.style.zoom = "";
+    // The shrink is a scale transform on the body, not CSS zoom: the pieces lay out at full size, every browser measures them the same,
+    // and the frame still fills the card. Stretched columns lay out wide enough to fill the width once scaled; studs keep their width.
+    const shrink = scale < 1 && innerW > 0;
+    body.classList.toggle("scaled", shrink);
+    const set_ = (k: string, v: string) => { if (body.style.getPropertyValue(k) !== v) body.style.setProperty(k, v); };
+    const w = this.config?.stretch ? innerW / scale : studsW;
+    const innerH = drawn - padY;
+    const top = this.heightSet() ? 0 : (innerH - content * scale) / 2;
+    set_("width", shrink ? `${w}px` : "");
+    set_("height", shrink ? `${content}px` : "");
+    set_("left", shrink ? `${px(cs.paddingLeft) + px(cs.borderLeftWidth) + (innerW - w * scale) / 2}px` : "");
+    set_("top", shrink ? `${px(cs.paddingTop) + px(cs.borderTopWidth) + Math.max(0, top)}px` : "");
+    set_("transform", shrink ? `scale(${scale})` : "");
   };
 
   protected updated(): void {
@@ -247,9 +259,10 @@ export class RamsPanel extends Piece<PanelConfig> {
     const frame = c.frame ?? this.defaultFrame;
     const screws = !!c.screws && frame !== "none" && !this.hasAttribute("nested");
     const studs = !c.stretch;
-    const centred = this.rowsSet() === undefined;
+    const centred = !this.heightSet();
     return html`<div style=${cssColour(c.background) && frame !== "none" ? `background: ${cssColour(c.background)}` : ""} class="plate f-${frame} ${screws ? "screwed" : ""} ${studs ? "studs" : ""} ${centred ? "centred" : ""}" @rams-rows=${this.onRows} @rams-value-size=${this.onValueSize} @click=${this.onClick} @pointerdown=${this.onDown} @pointerup=${this.press.up} @pointerleave=${this.press.up}>
       ${screws ? html`<i class="screw tl"></i><i class="screw tr"></i><i class="screw bl"></i><i class="screw br"></i>` : nothing}
+      <div class="body">
       ${c.title ? html`<div class="title">${c.title}</div>` : nothing}
       <div class="grid" style="grid-template-columns: repeat(${cols}, ${studs ? "minmax(0, var(--_half))" : "minmax(0, 1fr)"})">
         ${(c.cards ?? []).map(
@@ -259,6 +272,7 @@ export class RamsPanel extends Piece<PanelConfig> {
             style="grid-column: ${card.columns ? `span ${Math.min(card.columns, cols)}` : "1 / -1"}; grid-row: span ${Math.max(1, Math.round(2 * this.rowsOf(card)))}"
           ></hui-card>`,
         )}
+      </div>
       </div>
     </div>`;
   }

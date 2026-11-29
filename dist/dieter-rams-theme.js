@@ -2721,7 +2721,7 @@ let RamsPanel = class extends Piece {
     this.press = new Press(this, () => this.config);
     this.needed = 1;
     this.fit = () => {
-      var _a2, _b, _c, _d, _e, _f, _g, _h, _i, _j;
+      var _a2, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
       const plate = (_a2 = this.shadowRoot) == null ? void 0 : _a2.querySelector(".plate");
       const grid = (_b = this.shadowRoot) == null ? void 0 : _b.querySelector(".grid");
       if (!plate || !grid) return;
@@ -2738,48 +2738,50 @@ let RamsPanel = class extends Piece {
       const gap = px(cs.getPropertyValue("--_gap")) || 8;
       const half = (row - gap) / 2;
       const titled = title ? title + gap : 0;
+      const tracks = getComputedStyle(grid).gridTemplateRows.split(" ").map(px).filter((v2) => v2 > 0);
+      const gridH = tracks.length ? tracks.reduce((a2, b2) => a2 + b2, 0) + (tracks.length - 1) * px(getComputedStyle(grid).rowGap) : grid.offsetHeight;
       if (nested) {
-        const halves = Math.max(1, Math.round((titled + grid.offsetHeight + gap) / (half + gap)));
+        const halves = Math.max(1, Math.round((titled + gridH + gap) / (half + gap)));
         const span2 = typeof ((_e = this.config) == null ? void 0 : _e.rows) === "number" ? this.config.rows : halves / 2;
         this.needed = span2;
         this.reportRows(span2);
         const framed = (((_f = this.config) == null ? void 0 : _f.frame) ?? this.defaultFrame) !== "none";
-        const h2 = `${2 * span2 * half + (2 * span2 - 1) * gap + (framed ? gap : 0)}px`;
-        if (plate.style.minHeight !== h2) plate.style.minHeight = h2;
+        const h22 = `${2 * span2 * half + (2 * span2 - 1) * gap + (framed ? gap : 0)}px`;
+        if (plate.style.minHeight !== h22) plate.style.minHeight = h22;
         return;
       }
       const haGap = px(getComputedStyle(this).getPropertyValue("--row-gap")) || BASE_GAP;
-      const natural = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth) + titled + grid.offsetHeight;
-      const room = this.clientWidth;
-      let zoom = 1;
-      let width = room;
-      if (!((_g = this.config) == null ? void 0 : _g.stretch)) {
-        const cols = ((_h = this.config) == null ? void 0 : _h.columns) ?? 12;
-        width = cols * (half + gap) - gap + px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth);
-        if (room > 0 && room < width - 0.5) zoom = room / width;
-      }
+      const body = this.shadowRoot.querySelector(".body");
+      const padX = px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth);
+      const padY = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth);
+      const content = titled + gridH;
+      const innerW = Math.max(0, this.clientWidth - padX);
+      const cols = ((_g = this.config) == null ? void 0 : _g.columns) ?? 12;
+      const studsW = cols * (half + gap) - gap;
+      let scale = 1;
+      if (!((_h = this.config) == null ? void 0 : _h.stretch) && innerW > 0 && innerW < studsW - 0.5) scale = innerW / studsW;
       const set = (_j = (_i = this.config) == null ? void 0 : _i.grid_options) == null ? void 0 : _j.rows;
       const fixed = typeof set === "number" ? set * row + (set - 1) * haGap : 0;
-      if (fixed && natural * zoom > fixed + 0.5) zoom = fixed / natural;
-      const n3 = typeof set === "number" ? set : Math.max(1, Math.ceil((natural * zoom - 0.5 + haGap) / (row + haGap)));
+      if (fixed && padY + content * scale > fixed + 0.5) scale = Math.max(0.1, (fixed - padY) / content);
+      const n3 = typeof set === "number" ? set : Math.max(1, Math.ceil((padY + content * scale - 0.5 + haGap) / (row + haGap)));
       this.needed = n3;
       const drawn = n3 * row + (n3 - 1) * haGap;
-      const shrink = zoom < 1 && room > 0;
-      const set_ = (el, k2, v2) => {
-        if (el.style.getPropertyValue(k2) !== v2) el.style.setProperty(k2, v2);
+      const h2 = `${drawn}px`;
+      if (plate.style.minHeight !== h2) plate.style.minHeight = h2;
+      if (plate.style.zoom) plate.style.zoom = "";
+      const shrink = scale < 1 && innerW > 0;
+      body.classList.toggle("scaled", shrink);
+      const set_ = (k2, v2) => {
+        if (body.style.getPropertyValue(k2) !== v2) body.style.setProperty(k2, v2);
       };
-      set_(this, "height", shrink ? `${drawn}px` : "");
-      set_(this, "position", shrink ? "relative" : "");
-      set_(plate, "position", shrink ? "absolute" : "");
-      set_(plate, "top", shrink ? "0" : "");
-      set_(plate, "left", shrink ? `${(room - width * zoom) / 2}px` : "");
-      set_(plate, "width", shrink ? `${width}px` : "");
-      set_(plate, "height", shrink ? `${drawn / zoom}px` : "");
-      set_(plate, "margin", shrink ? "0" : "");
-      set_(plate, "transform", shrink ? `scale(${zoom})` : "");
-      set_(plate, "transform-origin", shrink ? "0 0" : "");
-      set_(plate, "zoom", "");
-      set_(plate, "min-height", `${drawn / zoom}px`);
+      const w2 = ((_k = this.config) == null ? void 0 : _k.stretch) ? innerW / scale : studsW;
+      const innerH = drawn - padY;
+      const top = this.heightSet() ? 0 : (innerH - content * scale) / 2;
+      set_("width", shrink ? `${w2}px` : "");
+      set_("height", shrink ? `${content}px` : "");
+      set_("left", shrink ? `${px(cs.paddingLeft) + px(cs.borderLeftWidth) + (innerW - w2 * scale) / 2}px` : "");
+      set_("top", shrink ? `${px(cs.paddingTop) + px(cs.borderTopWidth) + Math.max(0, top)}px` : "");
+      set_("transform", shrink ? `scale(${scale})` : "");
     };
     this.valueSizes = /* @__PURE__ */ new Map();
     this.onValueSize = (e2) => {
@@ -2857,6 +2859,12 @@ let RamsPanel = class extends Piece {
     }
     return false;
   }
+  /** A height you set leaves the spare space below; otherwise the pieces sit in the middle. On a dashboard the height is HA's Layout tab
+   * (grid_options rows); inside a panel it is the panel's own rows. The panel's own rows do not anchor a panel on the dashboard. */
+  heightSet() {
+    var _a2, _b, _c;
+    return this.hasAttribute("nested") ? typeof ((_a2 = this.config) == null ? void 0 : _a2.rows) === "number" : typeof ((_c = (_b = this.config) == null ? void 0 : _b.grid_options) == null ? void 0 : _c.rows) === "number";
+  }
   updated() {
     var _a2;
     const grid = (_a2 = this.shadowRoot) == null ? void 0 : _a2.querySelector(".grid");
@@ -2884,9 +2892,10 @@ let RamsPanel = class extends Piece {
     const frame = c2.frame ?? this.defaultFrame;
     const screws = !!c2.screws && frame !== "none" && !this.hasAttribute("nested");
     const studs = !c2.stretch;
-    const centred = this.rowsSet() === void 0;
+    const centred = !this.heightSet();
     return b`<div style=${cssColour(c2.background) && frame !== "none" ? `background: ${cssColour(c2.background)}` : ""} class="plate f-${frame} ${screws ? "screwed" : ""} ${studs ? "studs" : ""} ${centred ? "centred" : ""}" @rams-rows=${this.onRows} @rams-value-size=${this.onValueSize} @click=${this.onClick} @pointerdown=${this.onDown} @pointerup=${this.press.up} @pointerleave=${this.press.up}>
       ${screws ? b`<i class="screw tl"></i><i class="screw tr"></i><i class="screw bl"></i><i class="screw br"></i>` : A}
+      <div class="body">
       ${c2.title ? b`<div class="title">${c2.title}</div>` : A}
       <div class="grid" style="grid-template-columns: repeat(${cols}, ${studs ? "minmax(0, var(--_half))" : "minmax(0, 1fr)"})">
         ${(c2.cards ?? []).map(
@@ -2897,13 +2906,14 @@ let RamsPanel = class extends Piece {
           ></hui-card>`
     )}
       </div>
+      </div>
     </div>`;
   }
 };
 RamsPanel.styles = [
   tokens,
   i$3`
-      .plate { display: flex; flex-direction: column; justify-content: flex-start; box-sizing: border-box; height: 100%; padding: var(--_gap); border-radius: calc(var(--_radius) + var(--_gap)); }
+      .plate { display: flex; flex-direction: column; justify-content: flex-start; box-sizing: border-box; height: 100%; padding: var(--_gap); border-radius: calc(var(--_radius) + var(--_gap) + 1px); } /* + the 1 px border: the pieces inside are gap + 1 px in, so all corners share one centre */
       .plate.f-outline, .plate.f-recessed, .plate.f-black, .plate.f-raised { background: var(--_plate); border: var(--_border); }
       .plate.f-recessed { background: var(--_lcd-bg); color: var(--_lcd-ink); --_ink: var(--_lcd-ink); --_muted: var(--_lcd-muted); --rams-ink: var(--_lcd-ink); --rams-muted: var(--_lcd-muted); box-shadow: var(--_inset); }
       .plate.f-black { background: var(--_led-bg); color: var(--_led-ink); --_ink: var(--_led-ink); --_muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); --rams-ink: var(--_led-ink); --rams-muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 255, 0.35); text-shadow: 0 0 6px color-mix(in srgb, var(--_led-ink) 40%, transparent); }
@@ -2918,18 +2928,21 @@ RamsPanel.styles = [
       .plate.f-none { padding: 0; border-radius: 0; }
       /* the title takes exactly one half row and its gap, so the grid below stays on the outer grid's lines */
       .title { flex: none; box-sizing: border-box; height: calc((var(--_row) - var(--_gap)) / 2); margin-bottom: var(--_gap); padding: 0; display: flex; align-items: center; font-size: 10px; line-height: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); }
-      /* square studs: the panel is as wide as its columns and sits centred; on a screen too narrow the columns shrink */
-      .plate.studs { width: max-content; margin-inline: auto; }
-      /* height left to the content (auto): the pieces sit in the middle of the plate; a height you set leaves the space below */
-      .plate.centred .grid { margin-block: auto; }
-      /* the title travels with the pieces, so it stays directly above them */
-      .plate.centred .title { margin-top: auto; }
-      .plate.centred .title + .grid { margin-top: 0; }
+      /* the plate always fills the card HA gives it; the body (title and pieces) sits inside, and shrinks evenly when it does not fit */
+      .plate { position: relative; }
+      .body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+      .body.scaled { position: absolute; flex: none; transform-origin: 0 0; }
+      /* square studs: the pieces are as wide as their columns and sit centred in the plate */
+      .plate.studs .body:not(.scaled) { width: max-content; max-width: 100%; margin-inline: auto; }
+      /* height left to the content (auto): HA rounds the card up to whole rows; that spare height is shared out between the rows,
+         so the margin stays the same on all four sides and the frame still fills the card. A height you set leaves the space below. */
+      .plate.centred .body:not(.scaled) .grid { flex: 1 1 auto; align-content: space-between; }
       /* the grid counts in half rows: two of them and the gap between make one row, so a label (half a row) and a whole row line up */
       .grid { --_half: calc((var(--_row) - var(--_gap)) / 2); display: grid; gap: var(--_gap); grid-auto-rows: var(--_half); }
       /* A panel inside a panel draws its frame in the surrounding gap, so its grid continues the outer grid's lines. */
       :host([nested]) .plate { width: auto; max-width: none; margin: calc(var(--_gap) / -2); padding: calc(var(--_gap) / 2 - 1px); height: calc(100% + var(--_gap)); border-radius: calc(var(--_radius) + var(--_gap) / 2); }
       :host([nested]) .plate.f-none { margin: 0; padding: 0; height: 100%; }
+      :host([nested]) .plate.studs .body { width: auto; margin-inline: 0; }
       hui-card { min-width: 0; }
     `
 ];
@@ -3088,9 +3101,17 @@ let RamsRuler = class extends Piece {
       textWidth: probe ? Math.ceil(probe.getBoundingClientRect().width) + 2 : 0,
       objectHeight: c2.orientation === "vertical" ? void 0 : wrap == null ? void 0 : wrap.offsetHeight
     });
+    if (!vertical2(c2) && wrap && (title === "above" || title === "below")) {
+      const H2 = el.clientHeight, W = el.clientWidth, wh = wrap.offsetHeight, TB = 16;
+      const y0 = Math.max(0, (H2 - wh - TB) / 2);
+      next.key = { x: 0, y: title === "above" ? y0 + TB : y0, w: W, h: wh };
+      next.text = { x: 0, y: title === "above" ? y0 : y0 + wh + 4, w: W, h: 12, align: "center" };
+    } else if (!vertical2(c2) && wrap) {
+      next.key = { ...next.key, y: Math.max(0, (el.clientHeight - wrap.offsetHeight) / 2), h: wrap.offsetHeight };
+    }
     if (JSON.stringify(next) !== JSON.stringify(this.cell)) this.cell = next;
     if (!vertical2(c2) && wrap) {
-      const band = title === "above" || title === "below" ? 2 * (16 + 8) : 0;
+      const band = title === "above" || title === "below" ? 16 : 0;
       const need = this.rowsFor(wrap.offsetHeight + band);
       this.reportRows(Math.max(need, this.rowsSet() ?? 1));
     }
@@ -3113,8 +3134,7 @@ let RamsRuler = class extends Piece {
     const at2 = (x2) => `${vertical2 ? "bottom" : "left"}:${pct(x2)}`;
     const bar = f2 === void 0 || !c2.centre ? A : b`<div class="bar" style="${at2(Math.min(f2, 0.5))};${vertical2 ? "height" : "width"}:${pct(Math.abs(f2 - 0.5))}"></div>`;
     const title = ((_a2 = c2.title) == null ? void 0 : _a2.trim()) ?? "";
-    const below = vertical2 ? 0 : (c2.labels ? 16 : 0) + (c2.number ? 16 : 0);
-    const ruler = b`<div class="wrap ${vertical2 ? "v" : ""}" style=${below ? `padding-top:${below}px` : ""}>
+    const ruler = b`<div class="wrap ${vertical2 ? "v" : ""}">
       <div class="track ${c2.interactive ? "interactive" : ""}" @pointerdown=${this.onDown} @pointermove=${this.onMove} @pointerup=${this.onUp} @pointercancel=${this.onCancel}>
         <div class="line"></div>
         ${ticks.map((t2) => b`<div class="tick ${isMajor(t2) ? "major" : ""}" style="${at2(t2)}"></div>`)}
@@ -4334,7 +4354,7 @@ __decorateClass([
 RamsDial = __decorateClass([
   t("rams-dial")
 ], RamsDial);
-console.info(`%c RAMS CARDS %c built ${"2026-11-29 11:04 UTC"}`, "background:#261201;color:#fff", "");
+console.info(`%c RAMS CARDS %c built ${"2026-11-29 11:16 UTC"}`, "background:#261201;color:#fff", "");
 const w = window;
 w.customCards = w.customCards ?? [];
 w.customCards.push(

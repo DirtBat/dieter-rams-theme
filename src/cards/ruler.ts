@@ -242,10 +242,20 @@ export class RamsRuler extends Piece<RulerConfig> {
       textWidth: probe ? Math.ceil(probe.getBoundingClientRect().width) + 2 : 0,
       objectHeight: c.orientation === "vertical" ? undefined : wrap?.offsetHeight,
     });
+    // An exception to the cell rules (decided 29 Nov, as for the dial): a horizontal ruler does not mirror its bands. Title above or below,
+    // scale, labels and reading are one group, centred in the cell, so a ruler with a title fits one and a half rows instead of two and a half.
+    if (!vertical(c) && wrap && (title === "above" || title === "below")) {
+      const H = el.clientHeight, W = el.clientWidth, wh = wrap.offsetHeight, TB = 16;
+      const y0 = Math.max(0, (H - wh - TB) / 2);
+      next.key = { x: 0, y: title === "above" ? y0 + TB : y0, w: W, h: wh };
+      next.text = { x: 0, y: title === "above" ? y0 : y0 + wh + 4, w: W, h: 12, align: "center" };
+    } else if (!vertical(c) && wrap) {
+      next.key = { ...next.key, y: Math.max(0, (el.clientHeight - wrap.offsetHeight) / 2), h: wrap.offsetHeight };
+    }
     if (JSON.stringify(next) !== JSON.stringify(this.cell)) this.cell = next;
-    // Never spill out of the cell: when the scale, its labels and a title (bands mirrored) need more than the rows given, ask the panel for more.
+    // Never spill out of the cell: when the scale, its labels and a title need more than the rows given, ask the panel for more.
     if (!vertical(c) && wrap) {
-      const band = title === "above" || title === "below" ? 2 * (16 + 8) : 0;
+      const band = title === "above" || title === "below" ? 16 : 0;
       const need = this.rowsFor(wrap.offsetHeight + band);
       this.reportRows(Math.max(need, this.rowsSet() ?? 1));
     }
@@ -271,8 +281,7 @@ export class RamsRuler extends Piece<RulerConfig> {
       : html`<div class="bar" style="${at(Math.min(f, 0.5))};${vertical ? "height" : "width"}:${pct(Math.abs(f - 0.5))}"></div>`;
     const title = c.title?.trim() ?? "";
     // the labels and the reading are bands under the scale; the same room is kept free above it, so the scale itself sits on the cell's centre line
-    const below = vertical ? 0 : (c.labels ? 16 : 0) + (c.number ? 16 : 0);
-    const ruler = html`<div class="wrap ${vertical ? "v" : ""}" style=${below ? `padding-top:${below}px` : ""}>
+    const ruler = html`<div class="wrap ${vertical ? "v" : ""}">
       <div class="track ${c.interactive ? "interactive" : ""}" @pointerdown=${this.onDown} @pointermove=${this.onMove} @pointerup=${this.onUp} @pointercancel=${this.onCancel}>
         <div class="line"></div>
         ${ticks.map((t) => html`<div class="tick ${isMajor(t) ? "major" : ""}" style="${at(t)}"></div>`)}
