@@ -21,8 +21,10 @@ export interface ArtworkConfig extends PieceConfig {
   controls?: boolean;
   /** Width to height of the picture. Square when not set. */
   proportion?: "square" | "4:3" | "3:2" | "16:9" | "3:4" | "2:3";
-  /** Stream a camera live instead of showing its still. */
+  /** Stream a camera live instead of showing its still. Each live camera keeps a connection open: prefer a still and tap for the live view. */
   live?: boolean;
+  /** A camera still is fetched again every this many seconds (default 10; 0 = only when HA changes the picture). */
+  refresh?: number;
   /** Frame the picture like a CRT screen: black bezel, tinted glass. */
   screen?: boolean;
 }
@@ -71,6 +73,7 @@ export class RamsArtwork extends Piece<ArtworkConfig> {
         { name: "image", selector: { text: {} } },
         { name: "playing_entity", selector: { entity: {} } },
         { name: "live", selector: { boolean: {} } },
+        { name: "refresh", selector: { number: { min: 0, max: 600, step: 1, mode: "box", unit_of_measurement: "s" } } },
         { name: "controls", selector: { boolean: {} } },
         dropdown("proportion", [["square", "Square"], ["4:3", "4:3"], ["3:2", "3:2"], ["16:9", "16:9"], ["3:4", "3:4 portrait"], ["2:3", "2:3 portrait"]]),
         { name: "screen", selector: { boolean: {} } },
@@ -80,6 +83,58 @@ export class RamsArtwork extends Piece<ArtworkConfig> {
       computeLabel,
       computeHelper,
     };
+  }
+
+  /** The camera still on screen: a new one is loaded in the background and swapped in once it has arrived, so it never blinks. */
+  private still = "";
+  private timer?: number;
+  private onVisible = () => this.schedule();
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    document.addEventListener("visibilitychange", this.onVisible);
+    this.schedule();
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    document.removeEventListener("visibilitychange", this.onVisible);
+    window.clearInterval(this.timer);
+    this.timer = undefined;
+    this.observer?.disconnect();
+  }
+
+  private cameraStill(): string {
+    const c = this.config;
+    if (!c?.entity?.startsWith("camera.") || c.live) return "";
+    return (this.hass?.states[c.entity]?.attributes.entity_picture as string | undefined) ?? "";
+  }
+
+  /** Refresh the still while the page is visible; a hidden tab or a closed view fetches nothing. */
+  private schedule(): void {
+    window.clearInterval(this.timer);
+    this.timer = undefined;
+    const every = this.config?.refresh ?? 10;
+    if (!this.isConnected || document.hidden || every <= 0 || !this.cameraStill()) return;
+    this.load();
+    this.timer = window.setInterval(() => this.load(), every * 1000);
+  }
+
+  private load(): void {
+    const base = this.cameraStill();
+    if (!base) return;
+    const url = `${base}${base.includes("?") ? "&" : "?"}_t=${Date.now()}`;
+    const img = new Image();
+    img.onload = () => {
+      this.still = url;
+      this.requestUpdate();
+    };
+    img.src = url;
+  }
+
+  protected willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (changed.has("config") || (changed.has("hass") && !this.timer && !document.hidden && this.cameraStill())) this.schedule();
   }
 
   private onTap = () => {
@@ -95,10 +150,6 @@ export class RamsArtwork extends Piece<ArtworkConfig> {
   protected firstUpdated(_c: PropertyValues): void {
     this.observer = new ResizeObserver(() => this.fit());
     this.observer.observe(this);
-  }
-  disconnectedCallback(): void {
-    this.observer?.disconnect();
-    super.disconnectedCallback();
   }
   protected updated(_c: PropertyValues): void {
     this.fit();
@@ -131,7 +182,8 @@ export class RamsArtwork extends Piece<ArtworkConfig> {
     const playing = this.hass?.states[c.playing_entity ?? c.entity ?? ""]?.state === "playing";
     const stream = c.live && c.entity?.startsWith("camera.") && picture ? picture.replace("/camera_proxy/", "/camera_proxy_stream/") : "";
     const frame = c.frame ?? this.defaultFrame;
-    return html`<div class="aw"><div class="art ${c.screen ? "screen" : ""} ${frame === "none" ? "" : `face ${frame}`}" style=${picture && !stream ? `background-image:url('${picture}')` : ""} @click=${this.onTap}>
+    const shown = (this.cameraStill() && this.still) || picture;
+    return html`<div class="aw"><div class="art ${c.screen ? "screen" : ""} ${frame === "none" ? "" : `face ${frame}`}" style=${shown && !stream ? `background-image:url('${shown}')` : ""} @click=${this.onTap}>
       ${stream ? html`<img src=${stream} alt="" />` : nothing}
       ${playing ? html`<span class="led"></span>` : nothing}
       ${c.controls ? html`<div class="ctl" @click=${(e: Event) => e.stopPropagation()}>

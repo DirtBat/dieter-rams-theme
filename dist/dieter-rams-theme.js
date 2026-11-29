@@ -2744,28 +2744,42 @@ let RamsPanel = class extends Piece {
         this.needed = span2;
         this.reportRows(span2);
         const framed = (((_f = this.config) == null ? void 0 : _f.frame) ?? this.defaultFrame) !== "none";
-        const h22 = `${2 * span2 * half + (2 * span2 - 1) * gap + (framed ? gap : 0)}px`;
-        if (plate.style.minHeight !== h22) plate.style.minHeight = h22;
+        const h2 = `${2 * span2 * half + (2 * span2 - 1) * gap + (framed ? gap : 0)}px`;
+        if (plate.style.minHeight !== h2) plate.style.minHeight = h2;
         return;
       }
       const haGap = px(getComputedStyle(this).getPropertyValue("--row-gap")) || BASE_GAP;
       const natural = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth) + titled + grid.offsetHeight;
+      const room = this.clientWidth;
       let zoom = 1;
+      let width = room;
       if (!((_g = this.config) == null ? void 0 : _g.stretch)) {
         const cols = ((_h = this.config) == null ? void 0 : _h.columns) ?? 12;
-        const want = cols * (half + gap) - gap + px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth);
-        const room = this.clientWidth;
-        if (room > 0 && room < want - 0.5) zoom = room / want;
+        width = cols * (half + gap) - gap + px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth);
+        if (room > 0 && room < width - 0.5) zoom = room / width;
       }
       const set = (_j = (_i = this.config) == null ? void 0 : _i.grid_options) == null ? void 0 : _j.rows;
       const fixed = typeof set === "number" ? set * row + (set - 1) * haGap : 0;
       if (fixed && natural * zoom > fixed + 0.5) zoom = fixed / natural;
-      const z2 = zoom === 1 ? "" : String(zoom);
-      if (plate.style.zoom !== z2) plate.style.zoom = z2;
       const n3 = typeof set === "number" ? set : Math.max(1, Math.ceil((natural * zoom - 0.5 + haGap) / (row + haGap)));
       this.needed = n3;
-      const h2 = `${(n3 * row + (n3 - 1) * haGap) / zoom}px`;
-      if (plate.style.minHeight !== h2) plate.style.minHeight = h2;
+      const drawn = n3 * row + (n3 - 1) * haGap;
+      const shrink = zoom < 1 && room > 0;
+      const set_ = (el, k2, v2) => {
+        if (el.style.getPropertyValue(k2) !== v2) el.style.setProperty(k2, v2);
+      };
+      set_(this, "height", shrink ? `${drawn}px` : "");
+      set_(this, "position", shrink ? "relative" : "");
+      set_(plate, "position", shrink ? "absolute" : "");
+      set_(plate, "top", shrink ? "0" : "");
+      set_(plate, "left", shrink ? `${(room - width * zoom) / 2}px` : "");
+      set_(plate, "width", shrink ? `${width}px` : "");
+      set_(plate, "height", shrink ? `${drawn / zoom}px` : "");
+      set_(plate, "margin", shrink ? "0" : "");
+      set_(plate, "transform", shrink ? `scale(${zoom})` : "");
+      set_(plate, "transform-origin", shrink ? "0 0" : "");
+      set_(plate, "zoom", "");
+      set_(plate, "min-height", `${drawn / zoom}px`);
     };
     this.valueSizes = /* @__PURE__ */ new Map();
     this.onValueSize = (e2) => {
@@ -3183,6 +3197,8 @@ let RamsArtwork = class extends Piece {
     this.defaultFrame = "raised";
     this.hostFrame = false;
     this.honourRows = true;
+    this.still = "";
+    this.onVisible = () => this.schedule();
     this.onTap = () => {
       if (this.config) fireAction(this, this.config, "tap");
     };
@@ -3200,6 +3216,7 @@ let RamsArtwork = class extends Piece {
         { name: "image", selector: { text: {} } },
         { name: "playing_entity", selector: { entity: {} } },
         { name: "live", selector: { boolean: {} } },
+        { name: "refresh", selector: { number: { min: 0, max: 600, step: 1, mode: "box", unit_of_measurement: "s" } } },
         { name: "controls", selector: { boolean: {} } },
         dropdown("proportion", [["square", "Square"], ["4:3", "4:3"], ["3:2", "3:2"], ["16:9", "16:9"], ["3:4", "3:4 portrait"], ["2:3", "2:3 portrait"]]),
         { name: "screen", selector: { boolean: {} } },
@@ -3210,6 +3227,50 @@ let RamsArtwork = class extends Piece {
       computeHelper
     };
   }
+  connectedCallback() {
+    super.connectedCallback();
+    document.addEventListener("visibilitychange", this.onVisible);
+    this.schedule();
+  }
+  disconnectedCallback() {
+    var _a2;
+    super.disconnectedCallback();
+    document.removeEventListener("visibilitychange", this.onVisible);
+    window.clearInterval(this.timer);
+    this.timer = void 0;
+    (_a2 = this.observer) == null ? void 0 : _a2.disconnect();
+  }
+  cameraStill() {
+    var _a2, _b, _c;
+    const c2 = this.config;
+    if (!((_a2 = c2 == null ? void 0 : c2.entity) == null ? void 0 : _a2.startsWith("camera.")) || c2.live) return "";
+    return ((_c = (_b = this.hass) == null ? void 0 : _b.states[c2.entity]) == null ? void 0 : _c.attributes.entity_picture) ?? "";
+  }
+  /** Refresh the still while the page is visible; a hidden tab or a closed view fetches nothing. */
+  schedule() {
+    var _a2;
+    window.clearInterval(this.timer);
+    this.timer = void 0;
+    const every = ((_a2 = this.config) == null ? void 0 : _a2.refresh) ?? 10;
+    if (!this.isConnected || document.hidden || every <= 0 || !this.cameraStill()) return;
+    this.load();
+    this.timer = window.setInterval(() => this.load(), every * 1e3);
+  }
+  load() {
+    const base = this.cameraStill();
+    if (!base) return;
+    const url = `${base}${base.includes("?") ? "&" : "?"}_t=${Date.now()}`;
+    const img = new Image();
+    img.onload = () => {
+      this.still = url;
+      this.requestUpdate();
+    };
+    img.src = url;
+  }
+  willUpdate(changed) {
+    super.willUpdate(changed);
+    if (changed.has("config") || changed.has("hass") && !this.timer && !document.hidden && this.cameraStill()) this.schedule();
+  }
   actionable() {
     var _a2;
     return !!((_a2 = this.config) == null ? void 0 : _a2.entity) || super.actionable();
@@ -3217,11 +3278,6 @@ let RamsArtwork = class extends Piece {
   firstUpdated(_c) {
     this.observer = new ResizeObserver(() => this.fit());
     this.observer.observe(this);
-  }
-  disconnectedCallback() {
-    var _a2;
-    (_a2 = this.observer) == null ? void 0 : _a2.disconnect();
-    super.disconnectedCallback();
   }
   updated(_c) {
     this.fit();
@@ -3254,7 +3310,8 @@ let RamsArtwork = class extends Piece {
     const playing = ((_d = (_c = this.hass) == null ? void 0 : _c.states[c2.playing_entity ?? c2.entity ?? ""]) == null ? void 0 : _d.state) === "playing";
     const stream = c2.live && ((_e = c2.entity) == null ? void 0 : _e.startsWith("camera.")) && picture ? picture.replace("/camera_proxy/", "/camera_proxy_stream/") : "";
     const frame = c2.frame ?? this.defaultFrame;
-    return b`<div class="aw"><div class="art ${c2.screen ? "screen" : ""} ${frame === "none" ? "" : `face ${frame}`}" style=${picture && !stream ? `background-image:url('${picture}')` : ""} @click=${this.onTap}>
+    const shown = this.cameraStill() && this.still || picture;
+    return b`<div class="aw"><div class="art ${c2.screen ? "screen" : ""} ${frame === "none" ? "" : `face ${frame}`}" style=${shown && !stream ? `background-image:url('${shown}')` : ""} @click=${this.onTap}>
       ${stream ? b`<img src=${stream} alt="" />` : A}
       ${playing ? b`<span class="led"></span>` : A}
       ${c2.controls ? b`<div class="ctl" @click=${(e2) => e2.stopPropagation()}>
@@ -4277,7 +4334,7 @@ __decorateClass([
 RamsDial = __decorateClass([
   t("rams-dial")
 ], RamsDial);
-console.info(`%c RAMS CARDS %c built ${"2026-11-29 10:39 UTC"}`, "background:#261201;color:#fff", "");
+console.info(`%c RAMS CARDS %c built ${"2026-11-29 11:04 UTC"}`, "background:#261201;color:#fff", "");
 const w = window;
 w.customCards = w.customCards ?? [];
 w.customCards.push(

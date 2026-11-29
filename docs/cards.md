@@ -161,3 +161,5 @@ The rules are in the project document "Rams cards: modular layout framework". In
 - New `background` (colour picker) on panels and on pieces with a frame or face (display, dial, ruler, clock, list, shelf, keypad). Not on artwork, buttons, labels and selectors.
 - The always-on green backlit frame (`frame: backlit`) is dropped; a stored `backlit` shows as `recessed`.
 - Visibility: a piece inside a panel takes HA's `visibility` conditions in its YAML; a hidden piece collapses and the rest move up (HA's card wrapper hides it; to be confirmed in HA).
+- Panel shrink is now a scale transform instead of CSS zoom: pieces lay out at full size (keys keep their proportions and join again), every browser measures the same, and the scaled plate sits centred.
+- Artwork: new `refresh` (seconds, default 10, 0 = off) reloads a camera still in the background and swaps it in without blinking; nothing is fetched while the tab is hidden. Prefer a still with `tap_action: more-info` for the live view over `live: true`, which keeps a connection open per camera.

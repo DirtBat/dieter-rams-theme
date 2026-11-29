@@ -161,24 +161,38 @@ export class RamsPanel extends Piece<PanelConfig> {
     const haGap = px(getComputedStyle(this).getPropertyValue("--row-gap")) || BASE_GAP;
     const natural = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth) + titled + grid.offsetHeight;
     // Square studs on a screen too narrow: the whole panel shrinks evenly (columns, rows, gaps and text), so cells stay square.
+    const room = this.clientWidth;
     let zoom = 1;
+    let width = room; // the plate's own (unscaled) width
     if (!this.config?.stretch) {
       const cols = this.config?.columns ?? 12;
-      const want = cols * (half + gap) - gap + px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth);
-      const room = this.clientWidth;
-      if (room > 0 && room < want - 0.5) zoom = room / want;
+      width = cols * (half + gap) - gap + px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth);
+      if (room > 0 && room < width - 0.5) zoom = room / width;
     }
     // A height set in HA's layout (grid_options rows) that is too small for the content: the panel shrinks evenly to fit, never spills out.
     const set = this.config?.grid_options?.rows;
     const fixed = typeof set === "number" ? set * row + (set - 1) * haGap : 0;
     if (fixed && natural * zoom > fixed + 0.5) zoom = fixed / natural;
-    const z = zoom === 1 ? "" : String(zoom);
-    if (plate.style.zoom !== z) plate.style.zoom = z;
     // HA sizes a section in whole rows: round the plate up to whole rows (as drawn, after any shrink) so it never overlaps the next card.
     const n = typeof set === "number" ? set : Math.max(1, Math.ceil((natural * zoom - 0.5 + haGap) / (row + haGap)));
     this.needed = n;
-    const h = `${(n * row + (n - 1) * haGap) / zoom}px`;
-    if (plate.style.minHeight !== h) plate.style.minHeight = h;
+    const drawn = n * row + (n - 1) * haGap;
+    // The shrink is a scale transform, not CSS zoom: the pieces lay out at full size, so every browser measures them the same way
+    // and keys keep their proportions; the scaled plate sits centred, and the card keeps the height HA gives it.
+    const shrink = zoom < 1 && room > 0;
+    const set_ = (el: HTMLElement, k: string, v: string) => { if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); };
+    set_(this, "height", shrink ? `${drawn}px` : "");
+    set_(this, "position", shrink ? "relative" : "");
+    set_(plate, "position", shrink ? "absolute" : "");
+    set_(plate, "top", shrink ? "0" : "");
+    set_(plate, "left", shrink ? `${(room - width * zoom) / 2}px` : "");
+    set_(plate, "width", shrink ? `${width}px` : "");
+    set_(plate, "height", shrink ? `${drawn / zoom}px` : "");
+    set_(plate, "margin", shrink ? "0" : "");
+    set_(plate, "transform", shrink ? `scale(${zoom})` : "");
+    set_(plate, "transform-origin", shrink ? "0 0" : "");
+    set_(plate, "zoom", "");
+    set_(plate, "min-height", `${drawn / zoom}px`);
   };
 
   protected updated(): void {
