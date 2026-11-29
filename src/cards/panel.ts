@@ -20,7 +20,8 @@ export interface PanelConfig extends PieceConfig {
 }
 
 const BASE_GAP = 8;
-const BASE_RADIUS = 6;
+/** Every card on the dashboard has this corner (theme token rams-card-radius); the plate keeps it, the pieces inside get it less the margin and border. */
+const CARD_RADIUS = 17;
 
 @customElement("rams-panel")
 export class RamsPanel extends Piece<PanelConfig> {
@@ -32,7 +33,7 @@ export class RamsPanel extends Piece<PanelConfig> {
   static styles = [
     tokens,
     css`
-      .plate { display: flex; flex-direction: column; justify-content: flex-start; box-sizing: border-box; height: 100%; padding: var(--_gap); border-radius: calc(var(--_radius) + var(--_gap) + 1px); } /* + the 1 px border: the pieces inside are gap + 1 px in, so all corners share one centre */
+      .plate { display: flex; flex-direction: column; justify-content: flex-start; box-sizing: border-box; height: 100%; padding: var(--_gap); border-radius: max(var(--_card-radius), calc(var(--_radius) + var(--_gap) + 1px)); } /* + the 1 px border: the pieces inside are gap + 1 px in, so all corners share one centre */
       .plate.f-outline, .plate.f-recessed, .plate.f-black, .plate.f-raised { background: var(--_plate); border: var(--_border); }
       .plate.f-recessed { background: var(--_lcd-bg); color: var(--_lcd-ink); --_ink: var(--_lcd-ink); --_muted: var(--_lcd-muted); --rams-ink: var(--_lcd-ink); --rams-muted: var(--_lcd-muted); box-shadow: var(--_inset); }
       .plate.f-black { background: var(--_led-bg); color: var(--_led-ink); --_ink: var(--_led-ink); --_muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); --rams-ink: var(--_led-ink); --rams-muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 255, 0.35); text-shadow: 0 0 6px color-mix(in srgb, var(--_led-ink) 40%, transparent); }
@@ -53,11 +54,13 @@ export class RamsPanel extends Piece<PanelConfig> {
       .body.scaled { position: absolute; flex: none; transform-origin: 0 0; }
       /* square studs: the pieces are as wide as their columns and sit centred in the plate */
       .plate.studs .body:not(.scaled) { width: max-content; max-width: 100%; margin-inline: auto; }
-      /* height left to the content (auto): HA rounds the card up to whole rows; that spare height is shared out between the rows,
-         so the margin stays the same on all four sides and the frame still fills the card. A height you set leaves the space below. */
-      .plate.centred .body:not(.scaled) .grid { flex: 1 1 auto; align-content: space-between; }
+      /* height left to the content (auto): the plate is exactly as tall as its content, so the margin is the same on all four sides;
+         if it is ever taller (a neighbour in the same row), the pieces sit in the middle. A height you set leaves the space below. */
+      .plate.centred .grid { margin-block: auto; }
+      .plate.centred .title { margin-top: auto; }
+      .plate.centred .title + .grid { margin-top: 0; }
       /* the grid counts in half rows: two of them and the gap between make one row, so a label (half a row) and a whole row line up */
-      .grid { --_half: calc((var(--_row) - var(--_gap)) / 2); display: grid; gap: var(--_gap); grid-auto-rows: var(--_half); }
+      .grid { --rams-card-radius: var(--_radius); --_half: calc((var(--_row) - var(--_gap)) / 2); display: grid; gap: var(--_gap); grid-auto-rows: var(--_half); }
       /* A panel inside a panel draws its frame in the surrounding gap, so its grid continues the outer grid's lines. */
       :host([nested]) .plate { width: auto; max-width: none; margin: calc(var(--_gap) / -2); padding: calc(var(--_gap) / 2 - 1px); height: calc(100% + var(--_gap)); border-radius: calc(var(--_radius) + var(--_gap) / 2); }
       :host([nested]) .plate.f-none { margin: 0; padding: 0; height: 100%; }
@@ -112,7 +115,8 @@ export class RamsPanel extends Piece<PanelConfig> {
     const gap = this.config?.spacing ?? BASE_GAP;
     this.style.setProperty("--rams-gap", `${gap}px`);
     // One centre for every corner: the plate keeps its outer radius, the pieces inside get that radius less the margin.
-    this.style.setProperty("--rams-radius", `${Math.max(0, BASE_RADIUS + BASE_GAP - gap)}px`);
+    const card = parseFloat(getComputedStyle(this).getPropertyValue("--rams-card-radius")) || CARD_RADIUS;
+    this.style.setProperty("--rams-radius", `${Math.max(0, card - 1 - gap)}px`);
   }
 
   /** True when this panel sits inside another panel (through hui-card and shadow roots). */
@@ -185,10 +189,10 @@ export class RamsPanel extends Piece<PanelConfig> {
     const set = this.config?.grid_options?.rows;
     const fixed = typeof set === "number" ? set * row + (set - 1) * haGap : 0;
     if (fixed && padY + content * scale > fixed + 0.5) scale = Math.max(0.1, (fixed - padY) / content);
-    // HA sizes a section in whole rows: the plate is a whole number of rows, so it never overlaps the next card.
-    const n = typeof set === "number" ? set : Math.max(1, Math.ceil((padY + content * scale - 0.5 + haGap) / (row + haGap)));
-    this.needed = n;
-    const drawn = n * row + (n - 1) * haGap;
+    // HA's sections grid: a set height is whole rows (HA fixes the card's height); with rows auto the card is as tall as its content
+    // (grid-auto-rows: auto in hui-grid-section), so the plate takes exactly its content plus the margin, with no spare height.
+    const drawn = fixed || Math.ceil(padY + content * scale);
+    this.needed = typeof set === "number" ? set : Math.max(1, Math.ceil((drawn - 0.5 + haGap) / (row + haGap)));
     const h = `${drawn}px`;
     if (plate.style.minHeight !== h) plate.style.minHeight = h;
     if (plate.style.zoom) plate.style.zoom = "";

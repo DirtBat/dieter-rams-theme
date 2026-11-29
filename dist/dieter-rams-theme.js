@@ -840,6 +840,8 @@ const tokens = i$3`
     --_pressed: var(--rams-pressed, inset 0 2px 3px rgba(38, 18, 1, 0.25));
     --_inset: var(--rams-inset, inset 0 2px 3px rgba(38, 18, 1, 0.12));
     --_radius: var(--rams-radius, 6px);
+    /* the corner of a card on the dashboard (a panel, a camera): one radius for all; inside a panel it is the panel's inner radius */
+    --_card-radius: var(--rams-card-radius, 17px);
     --_row: var(--rams-row, 56px);
     --_down: var(--rams-down, #cfcbc1);
     --_key-edge: var(--rams-key-edge, rgba(38, 18, 1, 0.35));
@@ -2712,7 +2714,7 @@ var __decorateClass$7 = (decorators, target, key, kind) => {
   return result;
 };
 const BASE_GAP = 8;
-const BASE_RADIUS = 6;
+const CARD_RADIUS = 17;
 let RamsPanel = class extends Piece {
   constructor() {
     super(...arguments);
@@ -2763,9 +2765,8 @@ let RamsPanel = class extends Piece {
       const set = (_j = (_i = this.config) == null ? void 0 : _i.grid_options) == null ? void 0 : _j.rows;
       const fixed = typeof set === "number" ? set * row + (set - 1) * haGap : 0;
       if (fixed && padY + content * scale > fixed + 0.5) scale = Math.max(0.1, (fixed - padY) / content);
-      const n3 = typeof set === "number" ? set : Math.max(1, Math.ceil((padY + content * scale - 0.5 + haGap) / (row + haGap)));
-      this.needed = n3;
-      const drawn = n3 * row + (n3 - 1) * haGap;
+      const drawn = fixed || Math.ceil(padY + content * scale);
+      this.needed = typeof set === "number" ? set : Math.max(1, Math.ceil((drawn - 0.5 + haGap) / (row + haGap)));
       const h2 = `${drawn}px`;
       if (plate.style.minHeight !== h2) plate.style.minHeight = h2;
       if (plate.style.zoom) plate.style.zoom = "";
@@ -2847,7 +2848,8 @@ let RamsPanel = class extends Piece {
     }
     const gap = ((_a2 = this.config) == null ? void 0 : _a2.spacing) ?? BASE_GAP;
     this.style.setProperty("--rams-gap", `${gap}px`);
-    this.style.setProperty("--rams-radius", `${Math.max(0, BASE_RADIUS + BASE_GAP - gap)}px`);
+    const card = parseFloat(getComputedStyle(this).getPropertyValue("--rams-card-radius")) || CARD_RADIUS;
+    this.style.setProperty("--rams-radius", `${Math.max(0, card - 1 - gap)}px`);
   }
   /** True when this panel sits inside another panel (through hui-card and shadow roots). */
   isNested() {
@@ -2913,7 +2915,7 @@ let RamsPanel = class extends Piece {
 RamsPanel.styles = [
   tokens,
   i$3`
-      .plate { display: flex; flex-direction: column; justify-content: flex-start; box-sizing: border-box; height: 100%; padding: var(--_gap); border-radius: calc(var(--_radius) + var(--_gap) + 1px); } /* + the 1 px border: the pieces inside are gap + 1 px in, so all corners share one centre */
+      .plate { display: flex; flex-direction: column; justify-content: flex-start; box-sizing: border-box; height: 100%; padding: var(--_gap); border-radius: max(var(--_card-radius), calc(var(--_radius) + var(--_gap) + 1px)); } /* + the 1 px border: the pieces inside are gap + 1 px in, so all corners share one centre */
       .plate.f-outline, .plate.f-recessed, .plate.f-black, .plate.f-raised { background: var(--_plate); border: var(--_border); }
       .plate.f-recessed { background: var(--_lcd-bg); color: var(--_lcd-ink); --_ink: var(--_lcd-ink); --_muted: var(--_lcd-muted); --rams-ink: var(--_lcd-ink); --rams-muted: var(--_lcd-muted); box-shadow: var(--_inset); }
       .plate.f-black { background: var(--_led-bg); color: var(--_led-ink); --_ink: var(--_led-ink); --_muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); --rams-ink: var(--_led-ink); --rams-muted: color-mix(in srgb, var(--_led-ink) 62%, transparent); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 255, 0.35); text-shadow: 0 0 6px color-mix(in srgb, var(--_led-ink) 40%, transparent); }
@@ -2934,11 +2936,13 @@ RamsPanel.styles = [
       .body.scaled { position: absolute; flex: none; transform-origin: 0 0; }
       /* square studs: the pieces are as wide as their columns and sit centred in the plate */
       .plate.studs .body:not(.scaled) { width: max-content; max-width: 100%; margin-inline: auto; }
-      /* height left to the content (auto): HA rounds the card up to whole rows; that spare height is shared out between the rows,
-         so the margin stays the same on all four sides and the frame still fills the card. A height you set leaves the space below. */
-      .plate.centred .body:not(.scaled) .grid { flex: 1 1 auto; align-content: space-between; }
+      /* height left to the content (auto): the plate is exactly as tall as its content, so the margin is the same on all four sides;
+         if it is ever taller (a neighbour in the same row), the pieces sit in the middle. A height you set leaves the space below. */
+      .plate.centred .grid { margin-block: auto; }
+      .plate.centred .title { margin-top: auto; }
+      .plate.centred .title + .grid { margin-top: 0; }
       /* the grid counts in half rows: two of them and the gap between make one row, so a label (half a row) and a whole row line up */
-      .grid { --_half: calc((var(--_row) - var(--_gap)) / 2); display: grid; gap: var(--_gap); grid-auto-rows: var(--_half); }
+      .grid { --rams-card-radius: var(--_radius); --_half: calc((var(--_row) - var(--_gap)) / 2); display: grid; gap: var(--_gap); grid-auto-rows: var(--_half); }
       /* A panel inside a panel draws its frame in the surrounding gap, so its grid continues the outer grid's lines. */
       :host([nested]) .plate { width: auto; max-width: none; margin: calc(var(--_gap) / -2); padding: calc(var(--_gap) / 2 - 1px); height: calc(100% + var(--_gap)); border-radius: calc(var(--_radius) + var(--_gap) / 2); }
       :host([nested]) .plate.f-none { margin: 0; padding: 0; height: 100%; }
@@ -3349,8 +3353,8 @@ RamsArtwork.styles = [
       :host { --_fpad: 0px; overflow: hidden; }
       .art { position: relative; box-sizing: border-box; height: 100%; min-height: var(--_min, 0px); background: var(--_field) center / cover no-repeat; cursor: pointer; }
       .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-      .art.screen { border: 9px solid var(--_bezel); border-radius: 22px / 18px; background-color: #8a9a88; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 0 18px rgba(0, 0, 0, 0.45); overflow: hidden; }
-      .art.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 12px / 10px; background: linear-gradient(160deg, rgba(150, 175, 150, 0.28), rgba(90, 110, 95, 0.22)); mix-blend-mode: multiply; box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.4); }
+      .art.screen { border: 9px solid var(--_bezel); border-radius: var(--_card-radius); background-color: #8a9a88; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 0 18px rgba(0, 0, 0, 0.45); overflow: hidden; }
+      .art.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: max(0px, calc(var(--_card-radius) - 9px)); background: linear-gradient(160deg, rgba(150, 175, 150, 0.28), rgba(90, 110, 95, 0.22)); mix-blend-mode: multiply; box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.4); }
       /* the caption is a label like any other: a 16 px band under the picture, centred */
       .aw { height: 100%; display: flex; flex-direction: column; min-height: 0; }
       .aw > .art { flex: 1; min-height: 0; height: auto; }
@@ -3806,8 +3810,9 @@ RamsKeypad.styles = [
       :host { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; }
       /* a framed keypad has the same margin above and below as at the sides */
       :host([frame="outline"]), :host([frame="recessed"]), :host([frame="black"]), :host([frame="raised"]) { padding-block: var(--_gap); }
-      /* one centred block: the screen and the keys share the same width and margins (12px all round) */
-      .pad { box-sizing: border-box; padding: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: var(--_row); gap: var(--_gap); width: min(100%, calc(3 * var(--_row) + 2 * var(--_gap) + 24px)); margin: 0 auto; }
+      /* one centred block on the panel's grid: the screen and each row of keys take one row each, with the panel's gap between them,
+         so they line up with the pieces beside the keypad (no inner margin: it would shift every row off the grid lines) */
+      .pad { box-sizing: border-box; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: var(--_row); gap: var(--_gap); width: min(100%, calc(3 * var(--_row) + 2 * var(--_gap))); margin: 0 auto; }
       .key:disabled { opacity: 0.4; pointer-events: none; }
       .key.filled.orange:disabled { opacity: 1; }
       /* the screen is the display: the same recessed LCD, filled with a tone for a state */
@@ -4354,7 +4359,7 @@ __decorateClass([
 RamsDial = __decorateClass([
   t("rams-dial")
 ], RamsDial);
-console.info(`%c RAMS CARDS %c built ${"2026-11-29 11:16 UTC"}`, "background:#261201;color:#fff", "");
+console.info(`%c RAMS CARDS %c built ${"2026-11-29 11:34 UTC"}`, "background:#261201;color:#fff", "");
 const w = window;
 w.customCards = w.customCards ?? [];
 w.customCards.push(

@@ -35,8 +35,9 @@ export class RamsKeypad extends Piece<KeypadConfig> {
       :host { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; }
       /* a framed keypad has the same margin above and below as at the sides */
       :host([frame="outline"]), :host([frame="recessed"]), :host([frame="black"]), :host([frame="raised"]) { padding-block: var(--_gap); }
-      /* one centred block: the screen and the keys share the same width and margins (12px all round) */
-      .pad { box-sizing: border-box; padding: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: var(--_row); gap: var(--_gap); width: min(100%, calc(3 * var(--_row) + 2 * var(--_gap) + 24px)); margin: 0 auto; }
+      /* one centred block on the panel's grid: the screen and each row of keys take one row each, with the panel's gap between them,
+         so they line up with the pieces beside the keypad (no inner margin: it would shift every row off the grid lines) */
+      .pad { box-sizing: border-box; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: var(--_row); gap: var(--_gap); width: min(100%, calc(3 * var(--_row) + 2 * var(--_gap))); margin: 0 auto; }
       .key:disabled { opacity: 0.4; pointer-events: none; }
       .key.filled.orange:disabled { opacity: 1; }
       /* the screen is the display: the same recessed LCD, filled with a tone for a state */

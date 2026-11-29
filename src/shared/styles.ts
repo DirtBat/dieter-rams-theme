@@ -27,6 +27,8 @@ export const tokens = css`
     --_pressed: var(--rams-pressed, inset 0 2px 3px rgba(38, 18, 1, 0.25));
     --_inset: var(--rams-inset, inset 0 2px 3px rgba(38, 18, 1, 0.12));
     --_radius: var(--rams-radius, 6px);
+    /* the corner of a card on the dashboard (a panel, a camera): one radius for all; inside a panel it is the panel's inner radius */
+    --_card-radius: var(--rams-card-radius, 17px);
     --_row: var(--rams-row, 56px);
     --_down: var(--rams-down, #cfcbc1);
     --_key-edge: var(--rams-key-edge, rgba(38, 18, 1, 0.35));
