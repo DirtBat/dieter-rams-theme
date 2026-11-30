@@ -34,6 +34,7 @@ const LABELS: Record<string, string> = {
   end_angle: "End angle",
   source: "What to list",
   list_columns: "Columns in the list",
+  only_below: "Batteries: only below (%)",
   exclude_labels: "Leave out entities and devices with these labels",
   exclude_integrations: "Leave out these integrations",
 };
@@ -68,6 +69,7 @@ const HELPERS: Record<string, string> = {
   major: "Distance between the thick tick marks, counted from the minimum. Empty: only the first and the last.",
   source: "Entities listed below: your own list. Offline devices and Batteries fill themselves: offline lists devices whose entities are all unavailable (name and room); batteries lists battery sensors, lowest first.",
   list_columns: "Rows fill across, then down. Use more than one for a long list such as the batteries.",
+  only_below: "Optional. For the battery list: show only batteries below this level, for example 90. Empty shows all.",
   exclude_labels: "Optional. For Offline devices and Batteries: anything carrying one of these labels (on the entity or on its device) is skipped, for example Ignore health.",
   exclude_integrations: "Optional. For Offline devices and Batteries: integration names separated by commas, for example mobile_app.",
   columns: "Only used inside a Rams panel. A standalone card is sized in the Layout tab.",

@@ -45,6 +45,8 @@ export interface ListConfig extends PieceConfig {
   source?: ListSource;
   /** Columns the rows are spread over. Default 1. */
   list_columns?: number;
+  /** Battery list: only batteries below this level (%). Empty: all of them. */
+  only_below?: number;
   /** Skip entities, and entities of devices, that carry one of these labels. Offline and battery lists. */
   exclude_labels?: string[];
   /** Skip entities of these integrations, comma separated. Offline and battery lists. */
@@ -156,6 +158,7 @@ export class RamsList extends Piece<ListConfig> {
             { name: "unit", selector: { text: {} } },
             num("max_items", 1, 200),
             num("list_columns", 1, 6),
+            num("only_below", 0, 100),
             { name: "empty_text", selector: { text: {} } },
             dropdown("size", [["small", "Small"], ["medium", "Medium"], ["large", "Large"]]),
             dropdown("keys", [["none", "None"], ["toggle", "Toggle key"], ["cover", "Up / down keys"]]),
@@ -248,7 +251,7 @@ export class RamsList extends Piece<ListConfig> {
 
     if (source === "battery") {
       return all
-        .filter((e) => e.entity_id.startsWith("sensor.") && e.attributes.device_class === "battery" && numeric(e) && !skip(e.entity_id))
+        .filter((e) => e.entity_id.startsWith("sensor.") && e.attributes.device_class === "battery" && numeric(e) && (c.only_below == null || Number(e.state) < c.only_below) && !skip(e.entity_id))
         .sort((a, b) => Number(a.state) - Number(b.state) || friendly(a).localeCompare(friendly(b)))
         .map((e) => ({ entity: e.entity_id, name: friendly(e).replace(/ battery$/i, ""), sub: "" }));
     }

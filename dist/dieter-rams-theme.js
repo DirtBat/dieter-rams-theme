@@ -1082,6 +1082,7 @@ const LABELS = {
   end_angle: "End angle",
   source: "What to list",
   list_columns: "Columns in the list",
+  only_below: "Batteries: only below (%)",
   exclude_labels: "Leave out entities and devices with these labels",
   exclude_integrations: "Leave out these integrations"
 };
@@ -1113,6 +1114,7 @@ const HELPERS = {
   major: "Distance between the thick tick marks, counted from the minimum. Empty: only the first and the last.",
   source: "Entities listed below: your own list. Offline devices and Batteries fill themselves: offline lists devices whose entities are all unavailable (name and room); batteries lists battery sensors, lowest first.",
   list_columns: "Rows fill across, then down. Use more than one for a long list such as the batteries.",
+  only_below: "Optional. For the battery list: show only batteries below this level, for example 90. Empty shows all.",
   exclude_labels: "Optional. For Offline devices and Batteries: anything carrying one of these labels (on the entity or on its device) is skipped, for example Ignore health.",
   exclude_integrations: "Optional. For Offline devices and Batteries: integration names separated by commas, for example mobile_app.",
   columns: "Only used inside a Rams panel. A standalone card is sized in the Layout tab.",
@@ -3533,6 +3535,7 @@ let RamsList = class extends Piece {
             { name: "unit", selector: { text: {} } },
             num$1("max_items", 1, 200),
             num$1("list_columns", 1, 6),
+            num$1("only_below", 0, 100),
             { name: "empty_text", selector: { text: {} } },
             dropdown("size", [["small", "Small"], ["medium", "Medium"], ["large", "Large"]]),
             dropdown("keys", [["none", "None"], ["toggle", "Toggle key"], ["cover", "Up / down keys"]]),
@@ -3617,7 +3620,7 @@ let RamsList = class extends Piece {
     const friendly = (e2) => String(e2.attributes.friendly_name ?? e2.entity_id);
     const all = Object.values(hass.states);
     if (source === "battery") {
-      return all.filter((e2) => e2.entity_id.startsWith("sensor.") && e2.attributes.device_class === "battery" && numeric(e2) && !skip(e2.entity_id)).sort((a2, b2) => Number(a2.state) - Number(b2.state) || friendly(a2).localeCompare(friendly(b2))).map((e2) => ({ entity: e2.entity_id, name: friendly(e2).replace(/ battery$/i, ""), sub: "" }));
+      return all.filter((e2) => e2.entity_id.startsWith("sensor.") && e2.attributes.device_class === "battery" && numeric(e2) && (c2.only_below == null || Number(e2.state) < c2.only_below) && !skip(e2.entity_id)).sort((a2, b2) => Number(a2.state) - Number(b2.state) || friendly(a2).localeCompare(friendly(b2))).map((e2) => ({ entity: e2.entity_id, name: friendly(e2).replace(/ battery$/i, ""), sub: "" }));
     }
     const byDevice = /* @__PURE__ */ new Map();
     for (const e2 of all) {
@@ -4388,7 +4391,7 @@ __decorateClass([
 RamsDial = __decorateClass([
   t("rams-dial")
 ], RamsDial);
-console.info(`%c RAMS CARDS %c built ${"2026-11-30 12:12 UTC"}`, "background:#261201;color:#fff", "");
+console.info(`%c RAMS CARDS %c built ${"2026-11-30 12:21 UTC"}`, "background:#261201;color:#fff", "");
 const w = window;
 w.customCards = w.customCards ?? [];
 w.customCards.push(
