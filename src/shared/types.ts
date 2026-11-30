@@ -5,8 +5,28 @@ export interface HassEntity {
   attributes: Record<string, unknown>;
 }
 
+/** The parts of HA's entity, device and area registries the list reads. Not all HA versions fill every field. */
+export interface HassRegistryEntity {
+  entity_id: string;
+  device_id?: string | null;
+  area_id?: string | null;
+  platform?: string;
+  hidden?: boolean;
+  labels?: string[];
+}
+export interface HassRegistryDevice {
+  id: string;
+  name?: string | null;
+  name_by_user?: string | null;
+  area_id?: string | null;
+  labels?: string[];
+}
+
 export interface Hass {
   states: Record<string, HassEntity>;
+  entities?: Record<string, HassRegistryEntity>;
+  devices?: Record<string, HassRegistryDevice>;
+  areas?: Record<string, { name: string }>;
   callService(domain: string, service: string, data?: Record<string, unknown>): Promise<void>;
   formatEntityState?(entity: HassEntity): string;
   formatEntityAttributeValue?(entity: HassEntity, attribute: string): string;

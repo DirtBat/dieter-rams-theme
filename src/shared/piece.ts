@@ -26,8 +26,7 @@ export abstract class Piece<C extends PieceConfig> extends LitElement {
   protected honourRows = false;
 
   setConfig(config: C): void {
-    // The green backlit display was dropped (unused): a stored "backlit" shows as the day/night display.
-    this.config = (config as { frame?: string })?.frame === "backlit" ? ({ ...config, frame: "recessed" } as C) : config;
+    this.config = config;
   }
 
   /** True when this piece handles taps itself, so the panel's own action stays out of the way. */

@@ -386,7 +386,6 @@ export class RamsDial extends Piece<DialConfig> {
   /** The number in the centre of the gauge: in the middle of the arc, or for a half circle or less, in the middle of the half disc. */
   private centreNumber(r: number, text: string): TemplateResult {
     const c = this.config!;
-    const [a0, a1] = this.angles();
     const natural = this.numberBox(r, false).size;
     if (Math.abs(natural - this.lastNatural) > 0.5) {
       this.lastNatural = natural;

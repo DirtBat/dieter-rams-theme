@@ -1,6 +1,6 @@
 import { css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement } from "lit/decorators.js";
-import { readState, TONES, type Tone } from "../shared/state-rules";
+import { readState, TONE_OPTIONS, TONE_VAR, valueRulesField, type Tone, type ValueRule } from "../shared/state-rules";
 import { Piece } from "../shared/piece";
 import "./button";
 import { fireAction } from "../shared/actions";
@@ -9,6 +9,9 @@ import { tokens } from "../shared/styles";
 import { computeLabel, computeHelper, dropdown, layoutFields, num } from "../shared/form";
 import { numeric, pickAll } from "../shared/stub";
 import type { Hass, HassEntity, PieceConfig } from "../shared/types";
+
+/** Where the rows come from: your own list, or filled by the card. */
+export type ListSource = "entities" | "offline" | "battery";
 
 /** What a row prints: name and value (default), only one of them, or neither (an icon and a lamp is enough). */
 export type RowShow = "all" | "name" | "value" | "none";
@@ -27,6 +30,10 @@ export interface ListRow {
   /** States that light the lamp, one or several separated by commas. Default: automatic for problem-type binary sensors. */
   alert_when?: string | string[];
   show?: RowShow;
+  /** Fixed small line under the name (filled by the card for offline and battery lists). */
+  sub?: string;
+  /** Fixed text in place of the state (filled by the card for offline lists). */
+  text?: string;
 }
 
 /** A row: just an entity id, or an entity with its own name, icon, lamp and category. */
@@ -34,6 +41,14 @@ export type ListEntry = string | ListRow;
 
 export interface ListConfig extends PieceConfig {
   title?: string;
+  /** entities: the list below. offline: devices whose entities are all unavailable. battery: battery sensors, lowest first. */
+  source?: ListSource;
+  /** Columns the rows are spread over. Default 1. */
+  list_columns?: number;
+  /** Skip entities, and entities of devices, that carry one of these labels. Offline and battery lists. */
+  exclude_labels?: string[];
+  /** Skip entities of these integrations, comma separated. Offline and battery lists. */
+  exclude_integrations?: string;
   /** The entities to list: name and state per row. A dot shows only for rows with a category. */
   entities?: ListEntry[];
   size?: "small" | "medium" | "large";
@@ -54,7 +69,7 @@ export interface ListConfig extends PieceConfig {
   /** States that light every row's lamp, one or several separated by commas. */
   alert_when?: string | string[];
   /** A lamp colour per number, for every row: above or below a value. With these, a number that matches none lights the lamp grey. */
-  value_colours?: Array<{ when: "above" | "below"; value: number; tone: Tone }>;
+  value_colours?: ValueRule[];
 }
 
 /** One reader for both entry forms. */
@@ -64,18 +79,18 @@ const states = (a: ListRow["alert_when"]): string[] | undefined => {
   return l.length ? l : undefined;
 };
 
-const COLOURS: Record<string, string> = { red: "var(--_red)", orange: "var(--_orange)", blue: "var(--_blue)", green: "var(--_green)", grey: "var(--_grey)" };
-
 @customElement("rams-list")
 export class RamsList extends Piece<ListConfig> {
+  protected hostFrame = false;
   static styles = [
     tokens,
     css`
       :host { --sz: 14px; }
       :host([size="small"]) { --sz: 12px; }
       :host([size="large"]) { --sz: 18px; }
-      /* the side padding keeps a lit lamp's glow inside the clipped area */
-      .list { display: flex; flex-direction: column; height: 100%; overflow: hidden; padding: 0 6px; margin: 0 -6px; font-size: var(--sz); }
+      /* the list has no box of its own, so its text is inset by one gap from the plate edge; the extra 6 px keep a lit lamp's glow inside the clipped area */
+      .list { display: grid; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); column-gap: calc(var(--_gap) * 2); align-content: start; height: 100%; overflow: hidden; padding: 0 calc(6px + var(--_gap)); margin: 0 -6px; font-size: var(--sz); }
+      .title, .empty, .more { grid-column: 1 / -1; }
       /* the title takes one half row and its gap; every row takes the same pitch (half a row and a gap, 32 px), with or without keys, so rows line up with the grid beside the list */
       .title { box-sizing: border-box; height: calc((var(--_row) - var(--_gap)) / 2); margin-bottom: var(--_gap); display: flex; align-items: center; font-size: 10px; line-height: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); flex: none; }
       /* a column of values only: its title sits over the numbers */
@@ -111,6 +126,7 @@ export class RamsList extends Piece<ListConfig> {
   static getConfigForm() {
     return {
       schema: [
+        dropdown("source", [["entities", "Entities listed below"], ["offline", "Offline devices"], ["battery", "Batteries, lowest first"]]),
         { name: "title", selector: { text: {} } },
         {
           name: "entities",
@@ -125,8 +141,8 @@ export class RamsList extends Piece<ListConfig> {
                 show: { label: "show", selector: { select: { mode: "dropdown", options: [{ value: "all", label: "Name and value" }, { value: "name", label: "Name only" }, { value: "value", label: "Value only" }, { value: "none", label: "Icon and lamp only" }] } } },
                 lamp: { label: "lamp", selector: { boolean: {} } },
                 alert_when: { label: "lamp lights when", selector: { text: {} } },
-                lamp_tone: { label: "lamp colour", selector: { select: { mode: "dropdown", options: TONES.filter(([v]) => v !== "neutral").map(([value, label]) => ({ value, label })) } } },
-                category: { selector: { select: { mode: "dropdown", options: TONES.filter(([v]) => v !== "neutral").map(([value, label]) => ({ value, label })) } } },
+                lamp_tone: { label: "lamp colour", selector: { select: { mode: "dropdown", options: TONE_OPTIONS } } },
+                category: { selector: { select: { mode: "dropdown", options: TONE_OPTIONS } } },
               },
             },
           },
@@ -138,32 +154,20 @@ export class RamsList extends Piece<ListConfig> {
             { name: "attribute", selector: { text: {} } },
             { name: "value_attribute", selector: { text: {} } },
             { name: "unit", selector: { text: {} } },
-            num("max_items", 1, 50),
+            num("max_items", 1, 200),
+            num("list_columns", 1, 6),
             { name: "empty_text", selector: { text: {} } },
             dropdown("size", [["small", "Small"], ["medium", "Medium"], ["large", "Large"]]),
             dropdown("keys", [["none", "None"], ["toggle", "Toggle key"], ["cover", "Up / down keys"]]),
             { name: "compact", selector: { boolean: {} } },
           ],
         },
+        { name: "exclude_labels", selector: { label: { multiple: true } } },
+        { name: "exclude_integrations", selector: { text: {} } },
         { name: "lamp", label: "lamp on every row", selector: { boolean: {} } },
         { name: "alert_when", label: "lamp lights when", selector: { text: {} } },
-        {
-          name: "value_colours",
-          label: "lamp colour by number",
-          selector: {
-            object: {
-              multiple: true,
-              label_field: "value",
-              description_field: "when",
-              fields: {
-                when: { label: "When the number is", required: true, selector: { select: { mode: "dropdown", options: [{ value: "above", label: "Above" }, { value: "below", label: "Below" }] } } },
-                value: { label: "Value", required: true, selector: { number: { mode: "box", step: "any" } } },
-                tone: { label: "Colour", required: true, selector: { select: { mode: "dropdown", options: TONES.filter(([v]) => v !== "neutral").map(([value, label]) => ({ value, label })) } } },
-              },
-            },
-          },
-        },
-        ...layoutFields(),
+        valueRulesField("lamp colour by number"),
+        ...layoutFields(false),
       ],
       computeLabel,
       computeHelper,
@@ -214,6 +218,58 @@ export class RamsList extends Piece<ListConfig> {
   protected willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has("config")) this.setAttribute("size", this.config?.size ?? "medium");
+    if (changed.has("config") || changed.has("hass")) this.entries = this.build();
+  }
+
+  /** The rows to print: the configured entities, or the ones the card finds itself. Rebuilt when the config or the states change. */
+  private entries: ListEntry[] = [];
+
+  private build(): ListEntry[] {
+    const c = this.config;
+    const hass = this.hass;
+    const source = c?.source ?? "entities";
+    if (!c || source === "entities") return c?.entities ?? [];
+    if (!hass) return [];
+    const labels = new Set(c.exclude_labels ?? []);
+    const integrations = new Set((c.exclude_integrations ?? "").split(",").map((x) => x.trim()).filter(Boolean));
+    const reg = hass.entities ?? {};
+    const dev = hass.devices ?? {};
+    const skip = (id: string): boolean => {
+      const r = reg[id];
+      if (!r) return false;
+      if (r.hidden) return true;
+      if (r.platform && integrations.has(r.platform)) return true;
+      if (r.labels?.some((l) => labels.has(l))) return true;
+      const d = r.device_id ? dev[r.device_id] : undefined;
+      return !!d?.labels?.some((l) => labels.has(l));
+    };
+    const friendly = (e: HassEntity): string => String(e.attributes.friendly_name ?? e.entity_id);
+    const all = Object.values(hass.states);
+
+    if (source === "battery") {
+      return all
+        .filter((e) => e.entity_id.startsWith("sensor.") && e.attributes.device_class === "battery" && numeric(e) && !skip(e.entity_id))
+        .sort((a, b) => Number(a.state) - Number(b.state) || friendly(a).localeCompare(friendly(b)))
+        .map((e) => ({ entity: e.entity_id, name: friendly(e).replace(/ battery$/i, ""), sub: "" }));
+    }
+
+    // offline: a device is offline when every entity it has (that is not left out) is unavailable
+    const byDevice = new Map<string, HassEntity[]>();
+    for (const e of all) {
+      const deviceId = reg[e.entity_id]?.device_id;
+      if (!deviceId || skip(e.entity_id)) continue;
+      const list = byDevice.get(deviceId) ?? [];
+      list.push(e);
+      byDevice.set(deviceId, list);
+    }
+    const rows: Array<ListRow & { name: string }> = [];
+    for (const [deviceId, ents] of byDevice) {
+      if (!ents.every((e) => e.state === "unavailable")) continue;
+      const d = dev[deviceId];
+      const areaId = d?.area_id ?? ents.map((e) => reg[e.entity_id]?.area_id).find(Boolean);
+      rows.push({ entity: ents[0].entity_id, name: d?.name_by_user ?? d?.name ?? friendly(ents[0]), sub: (areaId && hass.areas?.[areaId]?.name) || "", text: "offline" });
+    }
+    return rows.sort((a, b) => a.name.localeCompare(b.name));
   }
 
   protected updated(): void {
@@ -247,12 +303,12 @@ export class RamsList extends Piece<ListConfig> {
 
   /** When some rows have a category dot, the others keep the same indent so the names stay aligned. */
   private get categorised(): boolean {
-    return (this.config?.entities ?? []).some((e) => !!parse(e).category);
+    return this.entries.some((e) => !!parse(e).category);
   }
 
   private any(key: "icon" | "lamp"): boolean {
     if (key === "lamp" && this.config?.lamp) return true;
-    return (this.config?.entities ?? []).some((e) => !!parse(e)[key]);
+    return this.entries.some((e) => !!parse(e)[key]);
   }
 
   private row(entry: ListEntry): TemplateResult {
@@ -261,16 +317,16 @@ export class RamsList extends Piece<ListConfig> {
     const { entity: id, name: own, category } = r;
     const show = r.show ?? "all";
     const e = this.hass?.states[id];
-    const dot = category && COLOURS[category] ? html`<span class="dot" style="--c:${COLOURS[category]}"></span>` : this.categorised ? html`<span class="dot spacer"></span>` : nothing;
+    const dot = category && TONE_VAR[category] ? html`<span class="dot" style="--c:${TONE_VAR[category]}"></span>` : this.categorised ? html`<span class="dot spacer"></span>` : nothing;
     const icon = r.icon ? html`<ha-icon class="ico" .icon=${r.icon}></ha-icon>` : this.any("icon") ? html`<span class="ico spacer"></span>` : nothing;
     if (!this.hass || !e) return html`<div class="row">${dot}${icon}<span class="name">${own || id}</span><span class="val">\u2013</span></div>`;
     const name = own || String(e.attributes.friendly_name ?? id);
-    const small = c.compact ? "" : c.attribute ? String(e.attributes[c.attribute] ?? "") : String(e.attributes.device_class ?? "");
+    const small = r.sub !== undefined ? r.sub : c.compact ? "" : c.attribute ? String(e.attributes[c.attribute] ?? "") : String(e.attributes.device_class ?? "");
     const view = readState(this.hass, id, { alert_when: states(r.alert_when ?? c.alert_when), value_colours: c.value_colours });
-    const alert = view.alert;
+    const alert = r.text !== undefined ? true : view.alert;
     const numeric = !!c.value_colours?.length && e.state !== "" && !Number.isNaN(Number(e.state));
     const tone = view.tone ?? (alert ? (r.lamp_tone ?? "red") : numeric ? "grey" : undefined);
-    const lamp = (r.lamp ?? c.lamp) ? html`<i class="lamp ${tone ? "on" : ""}" style="--l:${COLOURS[tone ?? "red"] ?? COLOURS.red}"></i>` : this.any("lamp") ? html`<i class="lamp spacer"></i>` : nothing;
+    const lamp = (r.lamp ?? c.lamp) ? html`<i class="lamp ${tone ? "on" : ""}" style="--l:${TONE_VAR[tone ?? "red"] ?? TONE_VAR.red}"></i>` : this.any("lamp") ? html`<i class="lamp spacer"></i>` : nothing;
     const keys = c.keys === "toggle"
       ? this.key("mdi:power", "Toggle", "homeassistant", "toggle", id, true)
       : c.keys === "cover"
@@ -279,19 +335,21 @@ export class RamsList extends Piece<ListConfig> {
     return html`<div class="row" actionable @click=${() => this.more(id)}>
       ${dot}${icon}${lamp}
       ${show === "all" || show === "name" ? html`<span class="name">${small ? html`<small>${small.replace(/_/g, " ")}</small>` : nothing}${name}</span>` : nothing}
-      ${show === "all" || show === "value" ? html`<span class="val ${alert ? "alert" : ""}" style=${show === "value" ? "margin-left:auto" : ""}>${this.value(this.hass, e)}</span>` : nothing}${keys}
+      ${show === "all" || show === "value" ? html`<span class="val ${alert ? "alert" : ""}" style=${show === "value" ? "margin-left:auto" : ""}>${r.text ?? this.value(this.hass, e)}</span>` : nothing}${keys}
     </div>`;
   }
 
   protected render(): TemplateResult | typeof nothing {
     const c = this.config;
     if (!c) return nothing;
-    const all = c.entities ?? [];
+    const all = this.entries;
     const shown = all.slice(0, c.max_items ?? all.length);
     const valonly = all.length > 0 && all.every((e) => parse(e).show === "value");
-    return html`<div class="list ${valonly ? "valonly" : ""}">
+    const empty = c.empty_text ?? (c.source === "offline" && this.hass ? "All devices online" : undefined);
+    const cols = Math.min(6, Math.max(1, Math.round(c.list_columns ?? 1)));
+    return html`<div class="list ${valonly ? "valonly" : ""}" style="--cols:${cols}">
       ${c.title ? html`<div class="title">${c.title}</div>` : nothing}
-      ${shown.length === 0 && c.empty_text ? html`<div class="empty">${c.empty_text}</div>` : nothing}
+      ${shown.length === 0 && empty ? html`<div class="empty">${empty}</div>` : nothing}
       ${shown.map((id) => this.row(id))}
       <div class="more" hidden></div>
       ${all.length > shown.length ? html`<div class="more">+${all.length - shown.length} more</div>` : nothing}

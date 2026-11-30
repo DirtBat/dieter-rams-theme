@@ -36,6 +36,7 @@ export interface ShelfConfig extends PieceConfig {
 
 @customElement("rams-shelf")
 export class RamsShelf extends Piece<ShelfConfig> {
+  protected hostFrame = false;
   static styles = [
     tokens,
     css`
@@ -85,7 +86,7 @@ export class RamsShelf extends Piece<ShelfConfig> {
             { name: "per_row", selector: { number: { min: 1, max: 8, mode: "box" } } },
           ],
         },
-        ...layoutFields(),
+        ...layoutFields(false),
       ],
       computeLabel,
       computeHelper,

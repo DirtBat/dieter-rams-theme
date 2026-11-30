@@ -5,7 +5,7 @@ const LABELS: Record<string, string> = {
   selected_when: "Active when",
   alert_when: "Warning when",
   state_colours: "Colour by state",
-  value_colours: "Colour by value",
+  value_colours: "Rules on the state",
   rules_entity: "Judge by another entity",
   title_position: "Title position",
   label_position: "Label position",
@@ -32,6 +32,10 @@ const LABELS: Record<string, string> = {
   setpoint_value: "Fixed setpoint",
   start_angle: "Start angle",
   end_angle: "End angle",
+  source: "What to list",
+  list_columns: "Columns in the list",
+  exclude_labels: "Leave out entities and devices with these labels",
+  exclude_integrations: "Leave out these integrations",
 };
 
 const capital = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
@@ -41,7 +45,7 @@ export const computeLabel = (s: { name: string; label?: string }): string => s.l
 const HELPERS: Record<string, string> = {
   background: "Your own colour for the box (frame or face). Leave empty for the theme's colour. Pick a colour the text stays readable on.",
   light: "The lamp above the key. Automatic shows a lamp only when you set warning states; None shows no lamp and takes no room; the others always show it.",
-  frame: "How the box looks. The two displays are for screens: light by day and backlit at night, or black with yellow-green light.",
+  frame: "How the box looks. The two displays are for screens: light, or black with yellow-green light.",
   title_position: "Where the title is printed. Default: below.",
   adjust_by: "Thermostats only: a tap changes the target temperature by this much, for example 0.5. For anything else use a tap action.",
   kind: "Optional. Only the items of this kind (for example radio or album); empty shows all.",
@@ -57,11 +61,15 @@ const HELPERS: Record<string, string> = {
   selected_when: "Type a state if it is not listed.",
   alert_when: "Type a state if it is not listed.",
   state_colours: "Optional. A colour for each state, instead of red for every warning. A state listed here wins over \"warning when\".",
-  value_colours: "Optional. Colour the piece when the number is above or below a value, for example CO2 above 1000. The strictest matching row wins.",
+  value_colours: "Optional. Colour the piece, and optionally light its lamp, by a test on the state: above, at least, below, at most, equal, not equal, empty or not empty. Example: above 0 for a count of problems. Empty means no value, unknown, unavailable, none, [] or {}. Equal and empty win first, then the strictest number test, then not equal and not empty.",
   value: "A fixed value. Used only when no entity is set. The red mark sits at the value; nothing is drawn when there is none.",
   interactive: "A touch sets the value on the entity. While this is on, the tap and hold actions are not used.",
   interval: "Distance between the small tick marks. On an interactive dial it is also the step.",
   major: "Distance between the thick tick marks, counted from the minimum. Empty: only the first and the last.",
+  source: "Entities listed below: your own list. Offline devices and Batteries fill themselves: offline lists devices whose entities are all unavailable (name and room); batteries lists battery sensors, lowest first.",
+  list_columns: "Rows fill across, then down. Use more than one for a long list such as the batteries.",
+  exclude_labels: "Optional. For Offline devices and Batteries: anything carrying one of these labels (on the entity or on its device) is skipped, for example Ignore health.",
+  exclude_integrations: "Optional. For Offline devices and Batteries: integration names separated by commas, for example mobile_app.",
   columns: "Only used inside a Rams panel. A standalone card is sized in the Layout tab.",
   rows: "Only used inside a Rams panel. A standalone card is sized in the Layout tab.",
 };
@@ -79,7 +87,7 @@ export const dropdown = (name: string, options: Array<[string, string]>, extra: 
   selector: { select: { mode: "dropdown", options: options.map(([value, label]) => ({ value, label })) } },
 });
 
-export const FRAMES: Array<[string, string]> = [["none", "None"], ["outline", "Outline"], ["raised", "Raised plate"], ["recessed", "Display: light by day, green at night"], ["black", "Display: black with yellow-green light"]];
+export const FRAMES: Array<[string, string]> = [["none", "None"], ["outline", "Outline"], ["raised", "Raised plate"], ["recessed", "Display: light"], ["black", "Display: black with yellow-green light"]];
 
 export const SIZES: Array<[string, string]> = [["small", "Small"], ["medium", "Medium"], ["large", "Large"]];
 

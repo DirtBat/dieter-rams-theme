@@ -623,7 +623,7 @@ class Piece extends i {
     this.lastRows = 0;
   }
   setConfig(config) {
-    this.config = (config == null ? void 0 : config.frame) === "backlit" ? { ...config, frame: "recessed" } : config;
+    this.config = config;
   }
   /** True when this piece handles taps itself, so the panel's own action stays out of the way. */
   actionable() {
@@ -783,16 +783,90 @@ const TONES = [
   ["green", "Green"],
   ["grey", "Grey"]
 ];
+const VALUE_TESTS = [
+  ["above", "Above (>)"],
+  ["at_least", "At least (≥)"],
+  ["below", "Below (<)"],
+  ["at_most", "At most (≤)"],
+  ["equals", "Equal to"],
+  ["not_equals", "Not equal to"],
+  ["empty", "Empty"],
+  ["not_empty", "Not empty"]
+];
+const TONE_OPTIONS = TONES.filter(([v2]) => v2 !== "neutral").map(([value, label]) => ({ value, label }));
+const TONE_VAR = { red: "var(--_red)", orange: "var(--_orange)", blue: "var(--_blue)", green: "var(--_green)", grey: "var(--_grey)" };
+const toneVars = (prefix, prop, over = {}) => r$4(
+  Object.entries(TONE_VAR).filter(([tone]) => over[tone] !== null).map(([tone, v2]) => `${prefix}.${tone} { ${prop}: ${over[tone] ?? v2}; }`).join("\n")
+);
+const stateColoursField = () => ({
+  name: "state_colours",
+  selector: {
+    object: {
+      multiple: true,
+      label_field: "state",
+      fields: {
+        state: { label: "State", required: true, selector: { text: {} } },
+        tone: { label: "Colour", required: true, selector: { select: { mode: "dropdown", options: TONE_OPTIONS } } }
+      }
+    }
+  }
+});
 const WARNING_CLASSES = ["problem", "safety", "smoke", "gas", "carbon_monoxide", "moisture", "tamper", "battery", "heat"];
 const ACTIVE_STATES = ["on", "open", "playing"];
-function valueTone(state, rows) {
-  var _a2;
-  const v2 = Number(state);
-  if (!rows || state === "" || Number.isNaN(v2)) return void 0;
-  const above = rows.filter((r2) => r2.when !== "below" && v2 > Number(r2.value)).sort((a2, b2) => Number(b2.value) - Number(a2.value))[0];
-  const below = rows.filter((r2) => r2.when === "below" && v2 < Number(r2.value)).sort((a2, b2) => Number(a2.value) - Number(b2.value))[0];
-  return (_a2 = above ?? below) == null ? void 0 : _a2.tone;
+const EMPTY = ["", "unknown", "unavailable", "none", "[]", "{}"];
+const isEmpty = (state) => EMPTY.includes(state.trim().toLowerCase());
+const hasValue = (v2) => v2 !== void 0 && v2 !== null && String(v2).trim() !== "";
+function matches(state, r2) {
+  const t2 = r2.when ?? "above";
+  if (t2 === "empty") return isEmpty(state);
+  if (t2 === "not_empty") return !isEmpty(state);
+  if (!hasValue(r2.value)) return false;
+  const n3 = state.trim() === "" ? NaN : Number(state);
+  const x2 = Number(r2.value);
+  switch (t2) {
+    case "above":
+      return n3 > x2;
+    case "at_least":
+      return n3 >= x2;
+    case "below":
+      return n3 < x2;
+    case "at_most":
+      return n3 <= x2;
+    case "equals":
+      return Number.isNaN(n3) || Number.isNaN(x2) ? same(String(r2.value), state) : n3 === x2;
+    case "not_equals":
+      return Number.isNaN(n3) || Number.isNaN(x2) ? !same(String(r2.value), state) : n3 !== x2;
+    default:
+      return false;
+  }
 }
+function pickRule(state, rows) {
+  if (!(rows == null ? void 0 : rows.length)) return void 0;
+  const hit = rows.filter((r2) => matches(state, r2));
+  const when = (r2) => r2.when ?? "above";
+  const exact = hit.find((r2) => when(r2) === "equals" || when(r2) === "empty");
+  if (exact) return exact;
+  const up = hit.filter((r2) => when(r2) === "above" || when(r2) === "at_least").sort((a2, b2) => Number(b2.value) - Number(a2.value))[0];
+  const down = hit.filter((r2) => when(r2) === "below" || when(r2) === "at_most").sort((a2, b2) => Number(a2.value) - Number(b2.value))[0];
+  return up ?? down ?? hit.find((r2) => when(r2) === "not_equals" || when(r2) === "not_empty");
+}
+const valueRulesField = (label = "Rules on the state") => ({
+  name: "value_colours",
+  label,
+  selector: {
+    object: {
+      multiple: true,
+      label_field: "when",
+      description_field: "value",
+      fields: {
+        when: { label: "When the state is", required: true, selector: { select: { mode: "dropdown", options: VALUE_TESTS.map(([value, l2]) => ({ value, label: l2 })) } } },
+        value: { label: "Value", selector: { text: {} } },
+        tone: { label: "Colour", required: true, selector: { select: { mode: "dropdown", options: TONE_OPTIONS } } },
+        warning: { label: "Also counts as a warning (lamp)", selector: { boolean: {} } }
+      }
+    }
+  }
+});
 const same = (a2, b2) => (a2 ?? "").trim().toLowerCase() === b2.toLowerCase();
 function readState(hass, entity, rules) {
   var _a2, _b, _c;
@@ -801,9 +875,10 @@ function readState(hass, entity, rules) {
   const e2 = judged ? hass == null ? void 0 : hass.states[judged] : void 0;
   const state = (e2 == null ? void 0 : e2.state) ?? "";
   const auto = !rules.alert_when && !!e2 && judged.startsWith("binary_sensor.") && state === "on" && WARNING_CLASSES.includes(String(e2.attributes.device_class));
-  const alert = auto || !!((_a2 = rules.alert_when) == null ? void 0 : _a2.some((w2) => same(w2, state)));
-  const hit = state ? (_c = (_b = rules.state_colours) == null ? void 0 : _b.find((r2) => same(r2.state, state))) == null ? void 0 : _c.tone : void 0;
-  const byValue = hit ?? valueTone(state, rules.value_colours);
+  const hit = state ? (_b = (_a2 = rules.state_colours) == null ? void 0 : _a2.find((r2) => same(r2.state, state))) == null ? void 0 : _b.tone : void 0;
+  const rule = e2 ? pickRule(state, rules.value_colours) : void 0;
+  const byValue = hit ?? (rule == null ? void 0 : rule.tone);
+  const alert = auto || !!((_c = rules.alert_when) == null ? void 0 : _c.some((w2) => same(w2, state))) || !!((rule == null ? void 0 : rule.warning) && !hit);
   return {
     state: (own == null ? void 0 : own.state) ?? "",
     alert,
@@ -813,8 +888,8 @@ function readState(hass, entity, rules) {
   };
 }
 function canWarn(hass, entity, rules) {
-  var _a2;
-  if ((_a2 = rules.alert_when) == null ? void 0 : _a2.length) return true;
+  var _a2, _b;
+  if (((_a2 = rules.alert_when) == null ? void 0 : _a2.length) || ((_b = rules.value_colours) == null ? void 0 : _b.some((r2) => r2.warning))) return true;
   const judged = rules.rules_entity ?? entity;
   const e2 = judged ? hass == null ? void 0 : hass.states[judged] : void 0;
   return !!e2 && judged.startsWith("binary_sensor.") && WARNING_CLASSES.includes(String(e2.attributes.device_class));
@@ -904,7 +979,7 @@ const keyStyles = i$3`
   .grp.has-led.left .txt, .grp.has-led.right .txt { margin-top: 13px; }
   .grp.left .txt { text-align: right; } .grp.right .txt { text-align: left; }
   .led.off { visibility: hidden; }
-  .led.on.orange { --_alert: var(--_orange); } .led.on.blue { --_alert: var(--_blue); } .led.on.green { --_alert: var(--_green); } .led.on.grey { --_alert: var(--_grey); }
+  ${toneVars(".led.on", "--_alert", { red: null })}
   .led { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--_lens); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35); }
   .led.on { background: var(--_alert); box-shadow: 0 0 max(var(--_glow), 5px) 1px color-mix(in srgb, var(--_alert) 85%, transparent), inset 0 0 2px rgba(255, 255, 255, 0.6); }
   .txt { flex: none; min-height: 12px; max-width: 100%; box-sizing: border-box; padding: 0 2px; font-size: 10px; line-height: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -970,7 +1045,7 @@ const keyStyles = i$3`
   .key.round .legend { text-transform: none; letter-spacing: 0; font-size: 11px; font-weight: 500; }
   .key.round.down, .key.round:active { background: var(--dome); filter: brightness(0.88); transform: translateY(1px); }
 
-  .red { --t: var(--_red); } .orange { --t: var(--_orange); } .blue { --t: var(--_blue); } .green { --t: var(--_green); } .grey { --t: var(--_grey); }
+  ${toneVars("", "--t")}
 `;
 const LABELS = {
   columns: "Width in panel (grid units)",
@@ -978,7 +1053,7 @@ const LABELS = {
   selected_when: "Active when",
   alert_when: "Warning when",
   state_colours: "Colour by state",
-  value_colours: "Colour by value",
+  value_colours: "Rules on the state",
   rules_entity: "Judge by another entity",
   title_position: "Title position",
   label_position: "Label position",
@@ -1004,14 +1079,18 @@ const LABELS = {
   setpoint: "Setpoint",
   setpoint_value: "Fixed setpoint",
   start_angle: "Start angle",
-  end_angle: "End angle"
+  end_angle: "End angle",
+  source: "What to list",
+  list_columns: "Columns in the list",
+  exclude_labels: "Leave out entities and devices with these labels",
+  exclude_integrations: "Leave out these integrations"
 };
 const capital = (t2) => t2.charAt(0).toUpperCase() + t2.slice(1);
 const computeLabel = (s2) => s2.label ?? LABELS[s2.name] ?? capital(s2.name.replace(/_/g, " "));
 const HELPERS = {
   background: "Your own colour for the box (frame or face). Leave empty for the theme's colour. Pick a colour the text stays readable on.",
   light: "The lamp above the key. Automatic shows a lamp only when you set warning states; None shows no lamp and takes no room; the others always show it.",
-  frame: "How the box looks. The two displays are for screens: light by day and backlit at night, or black with yellow-green light.",
+  frame: "How the box looks. The two displays are for screens: light, or black with yellow-green light.",
   title_position: "Where the title is printed. Default: below.",
   adjust_by: "Thermostats only: a tap changes the target temperature by this much, for example 0.5. For anything else use a tap action.",
   kind: "Optional. Only the items of this kind (for example radio or album); empty shows all.",
@@ -1027,11 +1106,15 @@ const HELPERS = {
   selected_when: "Type a state if it is not listed.",
   alert_when: "Type a state if it is not listed.",
   state_colours: 'Optional. A colour for each state, instead of red for every warning. A state listed here wins over "warning when".',
-  value_colours: "Optional. Colour the piece when the number is above or below a value, for example CO2 above 1000. The strictest matching row wins.",
+  value_colours: "Optional. Colour the piece, and optionally light its lamp, by a test on the state: above, at least, below, at most, equal, not equal, empty or not empty. Example: above 0 for a count of problems. Empty means no value, unknown, unavailable, none, [] or {}. Equal and empty win first, then the strictest number test, then not equal and not empty.",
   value: "A fixed value. Used only when no entity is set. The red mark sits at the value; nothing is drawn when there is none.",
   interactive: "A touch sets the value on the entity. While this is on, the tap and hold actions are not used.",
   interval: "Distance between the small tick marks. On an interactive dial it is also the step.",
   major: "Distance between the thick tick marks, counted from the minimum. Empty: only the first and the last.",
+  source: "Entities listed below: your own list. Offline devices and Batteries fill themselves: offline lists devices whose entities are all unavailable (name and room); batteries lists battery sensors, lowest first.",
+  list_columns: "Rows fill across, then down. Use more than one for a long list such as the batteries.",
+  exclude_labels: "Optional. For Offline devices and Batteries: anything carrying one of these labels (on the entity or on its device) is skipped, for example Ignore health.",
+  exclude_integrations: "Optional. For Offline devices and Batteries: integration names separated by commas, for example mobile_app.",
   columns: "Only used inside a Rams panel. A standalone card is sized in the Layout tab.",
   rows: "Only used inside a Rams panel. A standalone card is sized in the Layout tab."
 };
@@ -1045,7 +1128,7 @@ const dropdown = (name, options, extra = {}) => ({
   ...extra,
   selector: { select: { mode: "dropdown", options: options.map(([value, label]) => ({ value, label })) } }
 });
-const FRAMES = [["none", "None"], ["outline", "Outline"], ["raised", "Raised plate"], ["recessed", "Display: light by day, green at night"], ["black", "Display: black with yellow-green light"]];
+const FRAMES = [["none", "None"], ["outline", "Outline"], ["raised", "Raised plate"], ["recessed", "Display: light"], ["black", "Display: black with yellow-green light"]];
 const SIZES$1 = [["small", "Small"], ["medium", "Medium"], ["large", "Large"]];
 const layoutFields = (frame = true, background = frame) => [
   {
@@ -1338,19 +1421,8 @@ let RamsButton = class extends Piece {
             { name: "rules_entity", selector: { entity: {} } },
             { name: "selected_when", selector: { state: { multiple: true } }, context: { filter_entity: "entity" } },
             { name: "alert_when", selector: { state: { multiple: true } }, context: { filter_entity: "entity" } },
-            {
-              name: "state_colours",
-              selector: {
-                object: {
-                  multiple: true,
-                  label_field: "state",
-                  fields: {
-                    state: { label: "State", selector: { text: {} }, required: true },
-                    tone: { selector: { select: { mode: "dropdown", options: ["red", "orange", "blue", "green", "grey"] } }, required: true }
-                  }
-                }
-              }
-            }
+            valueRulesField(),
+            stateColoursField()
           ]
         }
       ],
@@ -1578,19 +1650,7 @@ let RamsSelector = class extends Piece {
           schema: [
             { name: "rules_entity", selector: { entity: {} } },
             { name: "alert_when", selector: { state: { multiple: true } }, context: { filter_entity: "entity" } },
-            {
-              name: "state_colours",
-              selector: {
-                object: {
-                  multiple: true,
-                  label_field: "state",
-                  fields: {
-                    state: { label: "State", required: true, selector: { text: {} } },
-                    tone: { label: "Colour", required: true, selector: { select: { mode: "dropdown", options: TONES.filter(([v2]) => v2 !== "neutral").map(([value, label]) => ({ value, label })) } } }
-                  }
-                }
-              }
-            }
+            stateColoursField()
           ]
         }
       ],
@@ -1761,11 +1821,11 @@ let RamsSelector = class extends Piece {
     return ((_a2 = this.config) == null ? void 0 : _a2.cap) === "pointer" ? 0.38 : 0.33;
   }
   /** Labels at the side stand in a column this tall: from the top lamp to the bottom one, or what the texts need with a gap between them. */
-  colHeight(s2) {
+  colHeight() {
     const c2 = this.config;
     const n3 = this.stops().length;
     const half = knobStep(n3, (c2 == null ? void 0 : c2.cap) === "pointer") * (n3 - 1) / 2;
-    return Math.max(2 * this.markRadius() * Math.sin(half * Math.PI / 180) + 0.1 * s2, 0.1 * s2 * n3 + 0.012 * (n3 - 1));
+    return Math.max(2 * this.markRadius() * Math.sin(half * Math.PI / 180) + 0.1, 0.1 * n3 + 0.012 * (n3 - 1));
   }
   /** The options in the order they stand down a column of labels: top to bottom. */
   colOrder() {
@@ -1777,8 +1837,8 @@ let RamsSelector = class extends Piece {
     const a2 = this.knobAngles();
     return a2.map((_2, i2) => i2).sort((i2, j) => Math.sin(a2[i2] * Math.PI / 180) - Math.sin(a2[j] * Math.PI / 180));
   }
-  /** The size of each label's text, as fractions of the knob's square. `s` scales the type. */
-  labelSizes(s2) {
+  /** The size of each label's text, as fractions of the knob's square. */
+  labelSizes() {
     var _a2;
     const show = ((_a2 = this.config) == null ? void 0 : _a2.show) ?? "auto";
     const K = this.kpx();
@@ -1799,25 +1859,23 @@ let RamsSelector = class extends Piece {
     return (c2.light === "below" ? 1 : -1) * (this.markRadius() + 14 / this.kpx());
   }
   /** The width of a row of labels: the fan of lamps and a little more, or what the texts need with a gap between them. */
-  rowWidth(s2) {
-    const size = this.labelSizes(s2);
+  rowWidth() {
+    const size = this.labelSizes();
     return Math.max(this.rowSpan(), size.reduce((t2, x2) => t2 + x2.w, 0) + 0.03 * (size.length - 1));
   }
-  /** Where each label sits and how big it is, as fractions of the knob's square measured from its centre (y down). `s` scales the type. */
-  labelBoxes(s2) {
+  /** Where each label sits and how big it is, as fractions of the knob's square measured from its centre (y down). */
+  labelBoxes() {
     const c2 = this.config;
-    (c2 == null ? void 0 : c2.cap) === "pointer";
     const reach = this.labelReach();
     const tb = (c2 == null ? void 0 : c2.labels_position) === "left" || (c2 == null ? void 0 : c2.labels_position) === "right";
     const col = (c2 == null ? void 0 : c2.labels_position) === "left" ? -1 : 1;
-    this.knobAngles();
-    const size = this.labelSizes(s2);
+    const size = this.labelSizes();
     if (!tb) {
-      const W = this.rowWidth(s2);
+      const W = this.rowWidth();
       const order2 = this.rowOrder();
       const gap2 = order2.length > 1 ? (W - order2.reduce((t2, i2) => t2 + size[i2].w, 0)) / (order2.length - 1) : 0;
       const pushed = this.knobLamp() !== 0 && ((c2 == null ? void 0 : c2.labels_position) ?? "above") === (c2 == null ? void 0 : c2.light) ? 16 / this.kpx() : 0;
-      const cy = ((c2 == null ? void 0 : c2.labels_position) === "below" ? 1 : -1) * (reach + 0.05 * s2 + pushed);
+      const cy = ((c2 == null ? void 0 : c2.labels_position) === "below" ? 1 : -1) * (reach + 0.05 + pushed);
       const out2 = [];
       let x2 = -W / 2;
       for (const i2 of order2) {
@@ -1826,7 +1884,7 @@ let RamsSelector = class extends Piece {
       }
       return out2;
     }
-    const H2 = this.colHeight(s2);
+    const H2 = this.colHeight();
     const order = this.colOrder();
     const gap = order.length > 1 ? (H2 - order.reduce((t2, i2) => t2 + size[i2].h, 0)) / (order.length - 1) : 0;
     const out = [];
@@ -1837,17 +1895,13 @@ let RamsSelector = class extends Piece {
     }
     return out;
   }
-  /** How much to shrink the labels so that no two touch (at the side), or so that a row of them is not wider than the knob's square. */
-  labelScale() {
-    return 1;
-  }
   /** What the knob's drawing covers, as fractions of its square measured from its centre (y down): the cap, the labels and the scale. */
   knobExtent() {
     const c2 = this.config;
     const ptr = (c2 == null ? void 0 : c2.cap) === "pointer";
     let minX = ptr ? -0.13 : -0.27, maxX = -minX, minY = minX, maxY = maxX;
     const angles = this.knobAngles();
-    this.labelBoxes(this.labelScale()).forEach((p2, i2) => {
+    this.labelBoxes().forEach((p2, i2) => {
       const sx = Math.sin(angles[i2] * Math.PI / 180), sy = -Math.cos(angles[i2] * Math.PI / 180);
       minX = Math.min(minX, p2.cx - p2.w / 2);
       maxX = Math.max(maxX, p2.cx + p2.w / 2);
@@ -1921,7 +1975,7 @@ let RamsSelector = class extends Piece {
     if (i2 >= 0) this.select(this.stops()[i2].option);
   }
   /** Knob: the options are spread round the top, the cap turns to the current one. */
-  knob(c2, stops, now, show, z2, lamp, title, pos, own, lines) {
+  knob(c2, stops, now, show, z2, lamp, title, pos, own) {
     const n3 = stops.length;
     const ptr = c2.cap === "pointer";
     const step = knobStep(n3, ptr);
@@ -1947,14 +2001,13 @@ let RamsSelector = class extends Piece {
       return own ? b`<span class="ray" style="--r:${a2}deg"><span class="pip" style="top: calc(-${rm}cqmin - 4px)"><i class="lamp sm ${tone ? `on ${tone}` : ""}"></i></span></span>` : A;
     };
     const lampsOnly = stops.map((s2, i2) => lampOf(s2, angle(i2)));
-    const ls = this.labelScale();
-    const row = tb ? A : b`<div class="lrow" style="--W:${this.rowWidth(ls)}; --Y:${(c2.labels_position === "below" ? 1 : -1) * (this.labelReach() + 0.05 * ls + (this.knobLamp() !== 0 && (c2.labels_position ?? "above") === c2.light ? 16 / this.kpx() : 0))}">${this.rowOrder().map((i2) => labelOf(stops[i2], i2))}</div>`;
-    const col = tb ? b`<div class="lcol ${c2.labels_position === "left" ? "l" : "r"}" style="--H:${this.colHeight(ls)}; --R:${this.labelReach() * 100}">${this.colOrder().map((i2) => labelOf(stops[i2], i2))}</div>` : A;
+    const row = tb ? A : b`<div class="lrow" style="--W:${this.rowWidth()}; --Y:${(c2.labels_position === "below" ? 1 : -1) * (this.labelReach() + 0.05 + (this.knobLamp() !== 0 && (c2.labels_position ?? "above") === c2.light ? 16 / this.kpx() : 0))}">${this.rowOrder().map((i2) => labelOf(stops[i2], i2))}</div>`;
+    const col = tb ? b`<div class="lcol ${c2.labels_position === "left" ? "l" : "r"}" style="--H:${this.colHeight()}; --R:${this.labelReach() * 100}">${this.colOrder().map((i2) => labelOf(stops[i2], i2))}</div>` : A;
     const pts = lampsOnly;
     return b`<div class="wrap ${pos}">
       ${pos ? b`<span class="outer">${title}</span>` : A}
       <div class="face k" style="overflow: visible; gap: 12px; --S:${S2}px">
-        <div class="kslot"><div class="knobbox ${tb ? "tb" : ""}" @pointerdown=${this.swipeDown} @pointermove=${this.swipeMove} @pointerup=${this.swipeUp} @pointercancel=${this.swipeUp} style="--a:${cap}deg; --fs:${z2.fs}px; --ico:${z2.ico}px; --lf:${(8.6 * ls).toFixed(2)}">${arc}${pts}${row}${col}${this.knobLamp() ? b`<span class="klamp" style="--ly:${this.knobLamp()}">${lamp}</span>` : A}<span class="disc ${ptr ? "ptr" : ""} ${now < 0 ? "none" : ""}"><span class="turn">${ptr ? drop : b`<i class="dot"></i>`}</span></span><button class="half l ${this.nudgeTo(-1, sgn) < 0 ? "off" : ""}" aria-label=${tb ? "Up" : "Left"} @click=${() => this.nudge(-1, sgn)}></button><button class="half r ${this.nudgeTo(1, sgn) < 0 ? "off" : ""}" aria-label=${tb ? "Down" : "Right"} @click=${() => this.nudge(1, sgn)}></button></div></div></div>
+        <div class="kslot"><div class="knobbox ${tb ? "tb" : ""}" @pointerdown=${this.swipeDown} @pointermove=${this.swipeMove} @pointerup=${this.swipeUp} @pointercancel=${this.swipeUp} style="--a:${cap}deg; --fs:${z2.fs}px; --ico:${z2.ico}px">${arc}${pts}${row}${col}${this.knobLamp() ? b`<span class="klamp" style="--ly:${this.knobLamp()}">${lamp}</span>` : A}<span class="disc ${ptr ? "ptr" : ""} ${now < 0 ? "none" : ""}"><span class="turn">${ptr ? drop : b`<i class="dot"></i>`}</span></span><button class="half l ${this.nudgeTo(-1, sgn) < 0 ? "off" : ""}" aria-label=${tb ? "Up" : "Left"} @click=${() => this.nudge(-1, sgn)}></button><button class="half r ${this.nudgeTo(1, sgn) < 0 ? "off" : ""}" aria-label=${tb ? "Down" : "Right"} @click=${() => this.nudge(1, sgn)}></button></div></div></div>
     </div>`;
   }
   render() {
@@ -1994,7 +2047,7 @@ let RamsSelector = class extends Piece {
       const tone = own ? this.lampTone(s2.option) : void 0;
       return b`<button class="lab ${where} ${i2 === now ? "on" : ""}" title=${s2.label} @click=${() => this.choose(i2)}>${lines ? b`<i class="lead"></i>` : A}${own ? b`<span class="lane"><i class="lamp sm ${tone ? `on ${tone}` : ""}"></i></span>` : A}${icon}${text}</button>`;
     })}</div>`;
-    if (c2.shape === "knob") return this.knob(c2, stops, now, show, z2, lamp, title, pos, own, lines);
+    if (c2.shape === "knob") return this.knob(c2, stops, now, show, z2, lamp, title, pos, own);
     const slot = b`<div class="slot" @pointerdown=${this.swipeDown} @pointermove=${this.swipeMove} @pointerup=${this.swipeUp} @pointercancel=${this.swipeUp}><div class="stops">${order.map((i2) => b`<button class="stop" data-i=${i2} aria-label=${stops[i2].label} @click=${() => this.choose(i2)}></button>`)}</div><i class="lever ${now < 0 ? "none" : ""}"></i></div>`;
     const ghost = labels === A ? A : b`<div class="ghost" aria-hidden="true">${labels}</div>`;
     const ctl = b`<div class="ctl ${vertical2 ? "v" : "h"}" style="--n:${n3}; --i:${slotIndex}; --p:${z2.p}px; --fs:${z2.fs}px; --ico:${z2.ico}px">${before ? labels : ghost}${slot}${before ? ghost : labels}</div>`;
@@ -2115,7 +2168,7 @@ RamsSelector.styles = [
       .lamp.sm { width: 8px; height: 8px; }
       .lamp { flex: none; display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--_lens); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35); }
       .lamp.on { background: var(--l); box-shadow: 0 0 max(var(--_glow), 6px) 1px color-mix(in srgb, var(--l) 85%, transparent), inset 0 0 2px rgba(255, 255, 255, 0.6); }
-      .lamp.red { --l: var(--_alert); } .lamp.orange { --l: var(--_orange); } .lamp.blue { --l: var(--_blue); } .lamp.green { --l: var(--_green); } .lamp.grey { --l: var(--_grey); }
+      ${toneVars(".lamp", "--l", { red: "var(--_alert)" })}
     `
 ];
 __decorateClass$b([
@@ -2317,34 +2370,8 @@ let RamsDisplay = class extends Piece {
           schema: [
             { name: "rules_entity", selector: { entity: {} } },
             { name: "alert_when", selector: { state: { multiple: true } }, context: { filter_entity: "entity" } },
-            {
-              name: "value_colours",
-              selector: {
-                object: {
-                  multiple: true,
-                  label_field: "value",
-                  description_field: "when",
-                  fields: {
-                    when: { label: "When the number is", required: true, selector: { select: { mode: "dropdown", options: [{ value: "above", label: "Above" }, { value: "below", label: "Below" }] } } },
-                    value: { label: "Value", required: true, selector: { number: { mode: "box", step: "any" } } },
-                    tone: { label: "Colour", required: true, selector: { select: { mode: "dropdown", options: TONES.filter(([v2]) => v2 !== "neutral").map(([value, label]) => ({ value, label })) } } }
-                  }
-                }
-              }
-            },
-            {
-              name: "state_colours",
-              selector: {
-                object: {
-                  multiple: true,
-                  label_field: "state",
-                  fields: {
-                    state: { label: "State", required: true, selector: { text: {} } },
-                    tone: { label: "Colour", required: true, selector: { select: { mode: "dropdown", options: TONES.filter(([v2]) => v2 !== "neutral").map(([value, label]) => ({ value, label })) } } }
-                  }
-                }
-              }
-            }
+            valueRulesField(),
+            stateColoursField()
           ]
         }
       ],
@@ -2388,9 +2415,8 @@ let RamsDisplay = class extends Piece {
     const title = ((_a2 = c2.title) == null ? void 0 : _a2.trim()) ?? "";
     const outside = !!this.outside();
     const inside = !!title && !outside;
-    const legacyOnly = c2.light === "only";
-    const show = legacyOnly ? "none" : c2.show ?? "all";
-    const light = !this.lamp() ? "none" : legacyOnly || show === "none" && !c2.icon ? "only" : c2.light;
+    const show = c2.show ?? "all";
+    const light = !this.lamp() ? "none" : show === "none" && !c2.icon ? "only" : c2.light;
     const notext = show === "none" && light !== "only";
     const showTitle = inside && (show === "all" || show === "title");
     const showValue = show === "all" || show === "value";
@@ -2446,7 +2472,7 @@ RamsDisplay.styles = [
       .lamp { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--_lens); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35); }
       .lamp-only .lamp { width: 16px; height: 16px; }
       .lamp.on { background: var(--l); box-shadow: 0 0 max(var(--_glow), 6px) 1px color-mix(in srgb, var(--l) 85%, transparent), inset 0 0 2px rgba(255, 255, 255, 0.6); }
-      .lamp.red { --l: var(--_alert); } .lamp.orange { --l: var(--_orange); } .lamp.blue { --l: var(--_blue); } .lamp.green { --l: var(--_green); } .lamp.grey { --l: var(--_grey); }
+      ${toneVars(".lamp", "--l", { red: "var(--_alert)" })}
       .title { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); }
       /* icon and text on one centre line; the unit sits on the text's baseline */
       .value { display: flex; align-items: center; line-height: 1.1; }
@@ -2493,7 +2519,6 @@ let RamsLabel = class extends Piece {
     return formEditor(this.getConfigForm());
   }
   static getConfigForm() {
-    const tones = TONES.filter(([v2]) => v2 !== "neutral").map(([value, label]) => ({ value, label }));
     return {
       schema: [
         { name: "text", selector: { text: {} } },
@@ -2518,34 +2543,8 @@ let RamsLabel = class extends Piece {
           title: "State rules",
           schema: [
             { name: "rules_entity", selector: { entity: {} } },
-            {
-              name: "value_colours",
-              selector: {
-                object: {
-                  multiple: true,
-                  label_field: "value",
-                  description_field: "when",
-                  fields: {
-                    when: { label: "When the number is", required: true, selector: { select: { mode: "dropdown", options: [{ value: "above", label: "Above" }, { value: "below", label: "Below" }] } } },
-                    value: { label: "Value", required: true, selector: { number: { mode: "box", step: "any" } } },
-                    tone: { label: "Colour", required: true, selector: { select: { mode: "dropdown", options: tones } } }
-                  }
-                }
-              }
-            },
-            {
-              name: "state_colours",
-              selector: {
-                object: {
-                  multiple: true,
-                  label_field: "state",
-                  fields: {
-                    state: { label: "State", required: true, selector: { text: {} } },
-                    tone: { label: "Colour", required: true, selector: { select: { mode: "dropdown", options: tones } } }
-                  }
-                }
-              }
-            }
+            valueRulesField(),
+            stateColoursField()
           ]
         }
       ],
@@ -3488,8 +3487,12 @@ const states = (a2) => {
   const l2 = (Array.isArray(a2) ? a2 : (a2 ?? "").split(",")).map((x2) => String(x2).trim()).filter(Boolean);
   return l2.length ? l2 : void 0;
 };
-const COLOURS = { red: "var(--_red)", orange: "var(--_orange)", blue: "var(--_blue)", green: "var(--_green)", grey: "var(--_grey)" };
 let RamsList = class extends Piece {
+  constructor() {
+    super(...arguments);
+    this.hostFrame = false;
+    this.entries = [];
+  }
   /** Up to four of your lights with a switch key on each (else number sensors), so the preview shows a live list. */
   static getStubConfig(hass) {
     const lights = pickAll(hass, ["light", "switch"], 4);
@@ -3500,6 +3503,7 @@ let RamsList = class extends Piece {
   static getConfigForm() {
     return {
       schema: [
+        dropdown("source", [["entities", "Entities listed below"], ["offline", "Offline devices"], ["battery", "Batteries, lowest first"]]),
         { name: "title", selector: { text: {} } },
         {
           name: "entities",
@@ -3514,8 +3518,8 @@ let RamsList = class extends Piece {
                 show: { label: "show", selector: { select: { mode: "dropdown", options: [{ value: "all", label: "Name and value" }, { value: "name", label: "Name only" }, { value: "value", label: "Value only" }, { value: "none", label: "Icon and lamp only" }] } } },
                 lamp: { label: "lamp", selector: { boolean: {} } },
                 alert_when: { label: "lamp lights when", selector: { text: {} } },
-                lamp_tone: { label: "lamp colour", selector: { select: { mode: "dropdown", options: TONES.filter(([v2]) => v2 !== "neutral").map(([value, label]) => ({ value, label })) } } },
-                category: { selector: { select: { mode: "dropdown", options: TONES.filter(([v2]) => v2 !== "neutral").map(([value, label]) => ({ value, label })) } } }
+                lamp_tone: { label: "lamp colour", selector: { select: { mode: "dropdown", options: TONE_OPTIONS } } },
+                category: { selector: { select: { mode: "dropdown", options: TONE_OPTIONS } } }
               }
             }
           }
@@ -3527,32 +3531,20 @@ let RamsList = class extends Piece {
             { name: "attribute", selector: { text: {} } },
             { name: "value_attribute", selector: { text: {} } },
             { name: "unit", selector: { text: {} } },
-            num$1("max_items", 1, 50),
+            num$1("max_items", 1, 200),
+            num$1("list_columns", 1, 6),
             { name: "empty_text", selector: { text: {} } },
             dropdown("size", [["small", "Small"], ["medium", "Medium"], ["large", "Large"]]),
             dropdown("keys", [["none", "None"], ["toggle", "Toggle key"], ["cover", "Up / down keys"]]),
             { name: "compact", selector: { boolean: {} } }
           ]
         },
+        { name: "exclude_labels", selector: { label: { multiple: true } } },
+        { name: "exclude_integrations", selector: { text: {} } },
         { name: "lamp", label: "lamp on every row", selector: { boolean: {} } },
         { name: "alert_when", label: "lamp lights when", selector: { text: {} } },
-        {
-          name: "value_colours",
-          label: "lamp colour by number",
-          selector: {
-            object: {
-              multiple: true,
-              label_field: "value",
-              description_field: "when",
-              fields: {
-                when: { label: "When the number is", required: true, selector: { select: { mode: "dropdown", options: [{ value: "above", label: "Above" }, { value: "below", label: "Below" }] } } },
-                value: { label: "Value", required: true, selector: { number: { mode: "box", step: "any" } } },
-                tone: { label: "Colour", required: true, selector: { select: { mode: "dropdown", options: TONES.filter(([v2]) => v2 !== "neutral").map(([value, label]) => ({ value, label })) } } }
-              }
-            }
-          }
-        },
-        ...layoutFields()
+        valueRulesField("lamp colour by number"),
+        ...layoutFields(false)
       ],
       computeLabel,
       computeHelper
@@ -3599,6 +3591,53 @@ let RamsList = class extends Piece {
     var _a2;
     super.willUpdate(changed);
     if (changed.has("config")) this.setAttribute("size", ((_a2 = this.config) == null ? void 0 : _a2.size) ?? "medium");
+    if (changed.has("config") || changed.has("hass")) this.entries = this.build();
+  }
+  build() {
+    var _a2, _b, _c;
+    const c2 = this.config;
+    const hass = this.hass;
+    const source = (c2 == null ? void 0 : c2.source) ?? "entities";
+    if (!c2 || source === "entities") return (c2 == null ? void 0 : c2.entities) ?? [];
+    if (!hass) return [];
+    const labels = new Set(c2.exclude_labels ?? []);
+    const integrations = new Set((c2.exclude_integrations ?? "").split(",").map((x2) => x2.trim()).filter(Boolean));
+    const reg = hass.entities ?? {};
+    const dev = hass.devices ?? {};
+    const skip = (id) => {
+      var _a3, _b2;
+      const r2 = reg[id];
+      if (!r2) return false;
+      if (r2.hidden) return true;
+      if (r2.platform && integrations.has(r2.platform)) return true;
+      if ((_a3 = r2.labels) == null ? void 0 : _a3.some((l2) => labels.has(l2))) return true;
+      const d2 = r2.device_id ? dev[r2.device_id] : void 0;
+      return !!((_b2 = d2 == null ? void 0 : d2.labels) == null ? void 0 : _b2.some((l2) => labels.has(l2)));
+    };
+    const friendly = (e2) => String(e2.attributes.friendly_name ?? e2.entity_id);
+    const all = Object.values(hass.states);
+    if (source === "battery") {
+      return all.filter((e2) => e2.entity_id.startsWith("sensor.") && e2.attributes.device_class === "battery" && numeric(e2) && !skip(e2.entity_id)).sort((a2, b2) => Number(a2.state) - Number(b2.state) || friendly(a2).localeCompare(friendly(b2))).map((e2) => ({ entity: e2.entity_id, name: friendly(e2).replace(/ battery$/i, ""), sub: "" }));
+    }
+    const byDevice = /* @__PURE__ */ new Map();
+    for (const e2 of all) {
+      const deviceId = (_a2 = reg[e2.entity_id]) == null ? void 0 : _a2.device_id;
+      if (!deviceId || skip(e2.entity_id)) continue;
+      const list = byDevice.get(deviceId) ?? [];
+      list.push(e2);
+      byDevice.set(deviceId, list);
+    }
+    const rows = [];
+    for (const [deviceId, ents] of byDevice) {
+      if (!ents.every((e2) => e2.state === "unavailable")) continue;
+      const d2 = dev[deviceId];
+      const areaId = (d2 == null ? void 0 : d2.area_id) ?? ents.map((e2) => {
+        var _a3;
+        return (_a3 = reg[e2.entity_id]) == null ? void 0 : _a3.area_id;
+      }).find(Boolean);
+      rows.push({ entity: ents[0].entity_id, name: (d2 == null ? void 0 : d2.name_by_user) ?? (d2 == null ? void 0 : d2.name) ?? friendly(ents[0]), sub: areaId && ((_c = (_b = hass.areas) == null ? void 0 : _b[areaId]) == null ? void 0 : _c.name) || "", text: "offline" });
+    }
+    return rows.sort((a2, b2) => a2.name.localeCompare(b2.name));
   }
   updated() {
     this.fit();
@@ -3630,13 +3669,12 @@ let RamsList = class extends Piece {
   }
   /** When some rows have a category dot, the others keep the same indent so the names stay aligned. */
   get categorised() {
-    var _a2;
-    return (((_a2 = this.config) == null ? void 0 : _a2.entities) ?? []).some((e2) => !!parse(e2).category);
+    return this.entries.some((e2) => !!parse(e2).category);
   }
   any(key) {
-    var _a2, _b;
+    var _a2;
     if (key === "lamp" && ((_a2 = this.config) == null ? void 0 : _a2.lamp)) return true;
-    return (((_b = this.config) == null ? void 0 : _b.entities) ?? []).some((e2) => !!parse(e2)[key]);
+    return this.entries.some((e2) => !!parse(e2)[key]);
   }
   row(entry) {
     var _a2, _b;
@@ -3645,32 +3683,34 @@ let RamsList = class extends Piece {
     const { entity: id, name: own, category } = r2;
     const show = r2.show ?? "all";
     const e2 = (_a2 = this.hass) == null ? void 0 : _a2.states[id];
-    const dot = category && COLOURS[category] ? b`<span class="dot" style="--c:${COLOURS[category]}"></span>` : this.categorised ? b`<span class="dot spacer"></span>` : A;
+    const dot = category && TONE_VAR[category] ? b`<span class="dot" style="--c:${TONE_VAR[category]}"></span>` : this.categorised ? b`<span class="dot spacer"></span>` : A;
     const icon = r2.icon ? b`<ha-icon class="ico" .icon=${r2.icon}></ha-icon>` : this.any("icon") ? b`<span class="ico spacer"></span>` : A;
     if (!this.hass || !e2) return b`<div class="row">${dot}${icon}<span class="name">${own || id}</span><span class="val">\u2013</span></div>`;
     const name = own || String(e2.attributes.friendly_name ?? id);
-    const small = c2.compact ? "" : c2.attribute ? String(e2.attributes[c2.attribute] ?? "") : String(e2.attributes.device_class ?? "");
+    const small = r2.sub !== void 0 ? r2.sub : c2.compact ? "" : c2.attribute ? String(e2.attributes[c2.attribute] ?? "") : String(e2.attributes.device_class ?? "");
     const view = readState(this.hass, id, { alert_when: states(r2.alert_when ?? c2.alert_when), value_colours: c2.value_colours });
-    const alert = view.alert;
+    const alert = r2.text !== void 0 ? true : view.alert;
     const numeric2 = !!((_b = c2.value_colours) == null ? void 0 : _b.length) && e2.state !== "" && !Number.isNaN(Number(e2.state));
     const tone = view.tone ?? (alert ? r2.lamp_tone ?? "red" : numeric2 ? "grey" : void 0);
-    const lamp = r2.lamp ?? c2.lamp ? b`<i class="lamp ${tone ? "on" : ""}" style="--l:${COLOURS[tone ?? "red"] ?? COLOURS.red}"></i>` : this.any("lamp") ? b`<i class="lamp spacer"></i>` : A;
+    const lamp = r2.lamp ?? c2.lamp ? b`<i class="lamp ${tone ? "on" : ""}" style="--l:${TONE_VAR[tone ?? "red"] ?? TONE_VAR.red}"></i>` : this.any("lamp") ? b`<i class="lamp spacer"></i>` : A;
     const keys = c2.keys === "toggle" ? this.key("mdi:power", "Toggle", "homeassistant", "toggle", id, true) : c2.keys === "cover" ? b`${this.key("mdi:arrow-up", "Open", "cover", "open_cover", id)}${this.key("mdi:arrow-down", "Close", "cover", "close_cover", id)}` : A;
     return b`<div class="row" actionable @click=${() => this.more(id)}>
       ${dot}${icon}${lamp}
       ${show === "all" || show === "name" ? b`<span class="name">${small ? b`<small>${small.replace(/_/g, " ")}</small>` : A}${name}</span>` : A}
-      ${show === "all" || show === "value" ? b`<span class="val ${alert ? "alert" : ""}" style=${show === "value" ? "margin-left:auto" : ""}>${this.value(this.hass, e2)}</span>` : A}${keys}
+      ${show === "all" || show === "value" ? b`<span class="val ${alert ? "alert" : ""}" style=${show === "value" ? "margin-left:auto" : ""}>${r2.text ?? this.value(this.hass, e2)}</span>` : A}${keys}
     </div>`;
   }
   render() {
     const c2 = this.config;
     if (!c2) return A;
-    const all = c2.entities ?? [];
+    const all = this.entries;
     const shown = all.slice(0, c2.max_items ?? all.length);
     const valonly = all.length > 0 && all.every((e2) => parse(e2).show === "value");
-    return b`<div class="list ${valonly ? "valonly" : ""}">
+    const empty = c2.empty_text ?? (c2.source === "offline" && this.hass ? "All devices online" : void 0);
+    const cols = Math.min(6, Math.max(1, Math.round(c2.list_columns ?? 1)));
+    return b`<div class="list ${valonly ? "valonly" : ""}" style="--cols:${cols}">
       ${c2.title ? b`<div class="title">${c2.title}</div>` : A}
-      ${shown.length === 0 && c2.empty_text ? b`<div class="empty">${c2.empty_text}</div>` : A}
+      ${shown.length === 0 && empty ? b`<div class="empty">${empty}</div>` : A}
       ${shown.map((id) => this.row(id))}
       <div class="more" hidden></div>
       ${all.length > shown.length ? b`<div class="more">+${all.length - shown.length} more</div>` : A}
@@ -3683,8 +3723,9 @@ RamsList.styles = [
       :host { --sz: 14px; }
       :host([size="small"]) { --sz: 12px; }
       :host([size="large"]) { --sz: 18px; }
-      /* the side padding keeps a lit lamp's glow inside the clipped area */
-      .list { display: flex; flex-direction: column; height: 100%; overflow: hidden; padding: 0 6px; margin: 0 -6px; font-size: var(--sz); }
+      /* the list has no box of its own, so its text is inset by one gap from the plate edge; the extra 6 px keep a lit lamp's glow inside the clipped area */
+      .list { display: grid; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); column-gap: calc(var(--_gap) * 2); align-content: start; height: 100%; overflow: hidden; padding: 0 calc(6px + var(--_gap)); margin: 0 -6px; font-size: var(--sz); }
+      .title, .empty, .more { grid-column: 1 / -1; }
       /* the title takes one half row and its gap; every row takes the same pitch (half a row and a gap, 32 px), with or without keys, so rows line up with the grid beside the list */
       .title { box-sizing: border-box; height: calc((var(--_row) - var(--_gap)) / 2); margin-bottom: var(--_gap); display: flex; align-items: center; font-size: 10px; line-height: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); flex: none; }
       /* a column of values only: its title sits over the numbers */
@@ -3726,6 +3767,7 @@ const IDLE_MS = 3e4;
 let RamsKeypad = class extends Piece {
   constructor() {
     super(...arguments);
+    this.hostFrame = false;
     this.code = "";
   }
   static getStubConfig(hass) {
@@ -3737,20 +3779,8 @@ let RamsKeypad = class extends Piece {
       schema: [
         { name: "entity", selector: { entity: { domain: "alarm_control_panel" } } },
         { name: "modes", selector: { select: { multiple: true, mode: "list", options: MODES.map(([value, label]) => ({ value, label })) } } },
-        {
-          name: "state_colours",
-          selector: {
-            object: {
-              multiple: true,
-              label_field: "state",
-              fields: {
-                state: { label: "State", required: true, selector: { text: {} } },
-                tone: { label: "Colour", required: true, selector: { select: { mode: "dropdown", options: TONES.filter(([v2]) => v2 !== "neutral").map(([value, label]) => ({ value, label })) } } }
-              }
-            }
-          }
-        },
-        ...layoutFields()
+        stateColoursField(),
+        ...layoutFields(false)
       ],
       computeLabel,
       computeHelper
@@ -3774,9 +3804,7 @@ let RamsKeypad = class extends Piece {
   }
   updated(_c) {
     const pad = this.renderRoot.querySelector(".pad");
-    const gap = parseFloat(getComputedStyle(this).getPropertyValue("--_gap")) || 8;
-    const framed = !!this.getAttribute("frame") && this.getAttribute("frame") !== "none";
-    if (pad) this.reportRows(this.rowsFor(pad.offsetHeight + (framed ? 2 * gap + 2 : 0)));
+    if (pad) this.reportRows(this.rowsFor(pad.offsetHeight));
   }
   cap(legend, onTap, tone = "", disabled = false, small = false) {
     return b`<div class="keyarea"><button class="key round ${tone ? `filled ${tone}` : ""}" ?disabled=${disabled} @click=${onTap}><span class="legend ${small ? "sm" : ""}">${legend}</span></button></div>`;
@@ -3808,8 +3836,6 @@ RamsKeypad.styles = [
   keyStyles,
   i$3`
       :host { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; }
-      /* a framed keypad has the same margin above and below as at the sides */
-      :host([frame="outline"]), :host([frame="recessed"]), :host([frame="black"]), :host([frame="raised"]) { padding-block: var(--_gap); }
       /* one centred block on the panel's grid: the screen and each row of keys take one row each, with the panel's gap between them,
          so they line up with the pieces beside the keypad (no inner margin: it would shift every row off the grid lines) */
       .pad { box-sizing: border-box; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: var(--_row); gap: var(--_gap); width: min(100%, calc(3 * var(--_row) + 2 * var(--_gap))); margin: 0 auto; }
@@ -3818,7 +3844,7 @@ RamsKeypad.styles = [
       /* the screen is the display: the same recessed LCD, filled with a tone for a state */
       .screen { grid-column: 1 / -1; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; border-radius: var(--_radius); background: var(--_lcd-bg); color: var(--_lcd-ink); border: var(--_border); box-shadow: var(--_inset); font-size: 12px; }
       .screen.sig { background: var(--_sig); color: var(--_ink-on); border-color: rgba(0, 0, 0, 0.25); box-shadow: 0 0 calc(var(--_glow) * 1.5) color-mix(in srgb, var(--_sig) 50%, transparent); }
-      .sig.red { --_sig: var(--_alert); } .sig.orange { --_sig: var(--_orange); } .sig.blue { --_sig: var(--_blue); } .sig.green { --_sig: var(--_green); } .sig.grey { --_sig: var(--_grey); }
+      ${toneVars(".sig", "--_sig", { red: "var(--_alert)" })}
       .dots { display: flex; gap: 10px; }
       .dots b { width: 10px; height: 10px; border-radius: 50%; border: 2px solid currentColor; box-sizing: border-box; }
       .dots b.f { background: currentColor; }
@@ -3844,6 +3870,10 @@ var __decorateClass$1 = (decorators, target, key, kind) => {
   return result;
 };
 let RamsShelf = class extends Piece {
+  constructor() {
+    super(...arguments);
+    this.hostFrame = false;
+  }
   /** A new shelf starts on the first input_select whose options look like "kind|title|id|picture". */
   static getStubConfig(hass) {
     const found = Object.keys((hass == null ? void 0 : hass.states) ?? {}).find(
@@ -3883,7 +3913,7 @@ let RamsShelf = class extends Piece {
             { name: "per_row", selector: { number: { min: 1, max: 8, mode: "box" } } }
           ]
         },
-        ...layoutFields()
+        ...layoutFields(false)
       ],
       computeLabel,
       computeHelper
@@ -4271,7 +4301,6 @@ let RamsDial = class extends Piece {
   /** The number in the centre of the gauge: in the middle of the arc, or for a half circle or less, in the middle of the half disc. */
   centreNumber(r2, text) {
     const c2 = this.config;
-    const [a0, a1] = this.angles();
     const natural = this.numberBox(r2, false).size;
     if (Math.abs(natural - this.lastNatural) > 0.5) {
       this.lastNatural = natural;
@@ -4359,7 +4388,7 @@ __decorateClass([
 RamsDial = __decorateClass([
   t("rams-dial")
 ], RamsDial);
-console.info(`%c RAMS CARDS %c built ${"2026-11-29 11:34 UTC"}`, "background:#261201;color:#fff", "");
+console.info(`%c RAMS CARDS %c built ${"2026-11-30 12:12 UTC"}`, "background:#261201;color:#fff", "");
 const w = window;
 w.customCards = w.customCards ?? [];
 w.customCards.push(

@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { toneVars } from "./state-rules";
 
 /**
  * The key, drawn once: a beige-grey cap with a recessed dish, an optional dot (the colour a state rule gives it),
@@ -21,7 +22,7 @@ export const keyStyles = css`
   .grp.has-led.left .txt, .grp.has-led.right .txt { margin-top: 13px; }
   .grp.left .txt { text-align: right; } .grp.right .txt { text-align: left; }
   .led.off { visibility: hidden; }
-  .led.on.orange { --_alert: var(--_orange); } .led.on.blue { --_alert: var(--_blue); } .led.on.green { --_alert: var(--_green); } .led.on.grey { --_alert: var(--_grey); }
+  ${toneVars(".led.on", "--_alert", { red: null })}
   .led { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--_lens); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35); }
   .led.on { background: var(--_alert); box-shadow: 0 0 max(var(--_glow), 5px) 1px color-mix(in srgb, var(--_alert) 85%, transparent), inset 0 0 2px rgba(255, 255, 255, 0.6); }
   .txt { flex: none; min-height: 12px; max-width: 100%; box-sizing: border-box; padding: 0 2px; font-size: 10px; line-height: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -87,5 +88,5 @@ export const keyStyles = css`
   .key.round .legend { text-transform: none; letter-spacing: 0; font-size: 11px; font-weight: 500; }
   .key.round.down, .key.round:active { background: var(--dome); filter: brightness(0.88); transform: translateY(1px); }
 
-  .red { --t: var(--_red); } .orange { --t: var(--_orange); } .blue { --t: var(--_blue); } .green { --t: var(--_green); } .grey { --t: var(--_grey); }
+  ${toneVars("", "--t")}
 `;

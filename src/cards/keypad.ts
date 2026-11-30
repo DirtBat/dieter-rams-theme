@@ -1,7 +1,7 @@
 import { css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { Piece } from "../shared/piece";
-import { readState, TONES, type StateRules } from "../shared/state-rules";
+import { readState, stateColoursField, toneVars, type StateRules } from "../shared/state-rules";
 import { tokens } from "../shared/styles";
 import { keyStyles } from "../shared/key";
 import { computeLabel, computeHelper, layoutFields } from "../shared/form";
@@ -25,6 +25,7 @@ const IDLE_MS = 30_000;
  */
 @customElement("rams-keypad")
 export class RamsKeypad extends Piece<KeypadConfig> {
+  protected hostFrame = false;
   @state() private code = "";
   private idle?: number;
 
@@ -33,8 +34,6 @@ export class RamsKeypad extends Piece<KeypadConfig> {
     keyStyles,
     css`
       :host { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; }
-      /* a framed keypad has the same margin above and below as at the sides */
-      :host([frame="outline"]), :host([frame="recessed"]), :host([frame="black"]), :host([frame="raised"]) { padding-block: var(--_gap); }
       /* one centred block on the panel's grid: the screen and each row of keys take one row each, with the panel's gap between them,
          so they line up with the pieces beside the keypad (no inner margin: it would shift every row off the grid lines) */
       .pad { box-sizing: border-box; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: var(--_row); gap: var(--_gap); width: min(100%, calc(3 * var(--_row) + 2 * var(--_gap))); margin: 0 auto; }
@@ -43,7 +42,7 @@ export class RamsKeypad extends Piece<KeypadConfig> {
       /* the screen is the display: the same recessed LCD, filled with a tone for a state */
       .screen { grid-column: 1 / -1; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; border-radius: var(--_radius); background: var(--_lcd-bg); color: var(--_lcd-ink); border: var(--_border); box-shadow: var(--_inset); font-size: 12px; }
       .screen.sig { background: var(--_sig); color: var(--_ink-on); border-color: rgba(0, 0, 0, 0.25); box-shadow: 0 0 calc(var(--_glow) * 1.5) color-mix(in srgb, var(--_sig) 50%, transparent); }
-      .sig.red { --_sig: var(--_alert); } .sig.orange { --_sig: var(--_orange); } .sig.blue { --_sig: var(--_blue); } .sig.green { --_sig: var(--_green); } .sig.grey { --_sig: var(--_grey); }
+      ${toneVars(".sig", "--_sig", { red: "var(--_alert)" })}
       .dots { display: flex; gap: 10px; }
       .dots b { width: 10px; height: 10px; border-radius: 50%; border: 2px solid currentColor; box-sizing: border-box; }
       .dots b.f { background: currentColor; }
@@ -65,20 +64,8 @@ export class RamsKeypad extends Piece<KeypadConfig> {
       schema: [
         { name: "entity", selector: { entity: { domain: "alarm_control_panel" } } },
         { name: "modes", selector: { select: { multiple: true, mode: "list", options: MODES.map(([value, label]) => ({ value, label })) } } },
-        {
-          name: "state_colours",
-          selector: {
-            object: {
-              multiple: true,
-              label_field: "state",
-              fields: {
-                state: { label: "State", required: true, selector: { text: {} } },
-                tone: { label: "Colour", required: true, selector: { select: { mode: "dropdown", options: TONES.filter(([v]) => v !== "neutral").map(([value, label]) => ({ value, label })) } } },
-              },
-            },
-          },
-        },
-        ...layoutFields(),
+        stateColoursField(),
+        ...layoutFields(false),
       ],
       computeLabel,
       computeHelper,
@@ -106,9 +93,7 @@ export class RamsKeypad extends Piece<KeypadConfig> {
 
   protected updated(_c: PropertyValues): void {
     const pad = this.renderRoot.querySelector<HTMLElement>(".pad");
-    const gap = parseFloat(getComputedStyle(this).getPropertyValue("--_gap")) || 8;
-    const framed = !!this.getAttribute("frame") && this.getAttribute("frame") !== "none";
-    if (pad) this.reportRows(this.rowsFor(pad.offsetHeight + (framed ? 2 * gap + 2 : 0)));
+    if (pad) this.reportRows(this.rowsFor(pad.offsetHeight));
   }
 
   private cap(legend: string, onTap: () => void, tone = "", disabled = false, small = false): TemplateResult {

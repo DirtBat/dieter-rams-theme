@@ -6,10 +6,10 @@ import { formEditor } from "../shared/form-editor";
 import { tokens } from "../shared/styles";
 import { actionFields, computeHelper, computeLabel, dropdown, layoutFields, SIZES } from "../shared/form";
 import { Press } from "../shared/press";
-import { readState, TONES, type Tone } from "../shared/state-rules";
+import { readState, stateColoursField, valueRulesField, type StateRules } from "../shared/state-rules";
 import type { PieceConfig } from "../shared/types";
 
-export interface LabelConfig extends PieceConfig {
+export interface LabelConfig extends PieceConfig, Pick<StateRules, "rules_entity" | "state_colours" | "value_colours"> {
   /** The words. Ignored when an entity is set. */
   text?: string;
   entity?: string;
@@ -22,9 +22,6 @@ export interface LabelConfig extends PieceConfig {
   align?: "start" | "center" | "end";
   /** A hairline: under the text, over it, or on both sides of it. */
   line?: "none" | "below" | "above" | "beside";
-  rules_entity?: string;
-  state_colours?: Array<{ state: string; tone: Tone }>;
-  value_colours?: Array<{ when: "above" | "below"; value: number; tone: Tone }>;
 }
 
 /**
@@ -75,7 +72,6 @@ export class RamsLabel extends Piece<LabelConfig> {
   }
 
   static getConfigForm() {
-    const tones = TONES.filter(([v]) => v !== "neutral").map(([value, label]) => ({ value, label }));
     return {
       schema: [
         { name: "text", selector: { text: {} } },
@@ -100,34 +96,8 @@ export class RamsLabel extends Piece<LabelConfig> {
           title: "State rules",
           schema: [
             { name: "rules_entity", selector: { entity: {} } },
-            {
-              name: "value_colours",
-              selector: {
-                object: {
-                  multiple: true,
-                  label_field: "value",
-                  description_field: "when",
-                  fields: {
-                    when: { label: "When the number is", required: true, selector: { select: { mode: "dropdown", options: [{ value: "above", label: "Above" }, { value: "below", label: "Below" }] } } },
-                    value: { label: "Value", required: true, selector: { number: { mode: "box", step: "any" } } },
-                    tone: { label: "Colour", required: true, selector: { select: { mode: "dropdown", options: tones } } },
-                  },
-                },
-              },
-            },
-            {
-              name: "state_colours",
-              selector: {
-                object: {
-                  multiple: true,
-                  label_field: "state",
-                  fields: {
-                    state: { label: "State", required: true, selector: { text: {} } },
-                    tone: { label: "Colour", required: true, selector: { select: { mode: "dropdown", options: tones } } },
-                  },
-                },
-              },
-            },
+            valueRulesField(),
+            stateColoursField(),
           ],
         },
       ],

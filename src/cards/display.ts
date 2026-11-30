@@ -9,13 +9,13 @@ import { tokens } from "../shared/styles";
 import { faceStyles } from "../shared/face";
 import { actionFields, computeLabel, computeHelper, dropdown, layoutFields } from "../shared/form";
 import { Press } from "../shared/press";
-import { readState, TONES, type Tone } from "../shared/state-rules";
+import { readState, stateColoursField, toneVars, valueRulesField, type StateRules } from "../shared/state-rules";
 import { numeric, pick } from "../shared/stub";
 import type { Hass, PieceConfig } from "../shared/types";
 
 type Size = "small" | "medium" | "large";
 
-export interface DisplayConfig extends PieceConfig {
+export interface DisplayConfig extends PieceConfig, Pick<StateRules, "alert_when" | "rules_entity" | "state_colours" | "value_colours"> {
   /** Line above the value. */
   title?: string;
   /** Fixed text for the value line. Ignored when an entity is set. */
@@ -26,17 +26,10 @@ export interface DisplayConfig extends PieceConfig {
   /** Show this attribute instead of the state. */
   attribute?: string;
   unit?: string;
-  /** Warning (red outline and triangle) while the entity state is one of these. Default: automatic for problem-type binary sensors. */
-  alert_when?: string[];
-  rules_entity?: string;
-  /** A colour per state, instead of red for every warning. */
-  state_colours?: Array<{ state: string; tone: Tone }>;
-  /** A colour per number: above or below a value. */
-  value_colours?: Array<{ when: "above" | "below"; value: number; tone: Tone }>;
   /** Where the title goes: printed below the box (default), or above, left, right of it, or inside the box. */
   title_position?: "inside" | "above" | "below" | "left" | "right";
   /** A status lamp in the display, left or right of the text. It lights in the colour the state rules give, and the display then stays unfilled. With nothing else shown it sits in the middle. ("only", from before, is read as left with show: none.) */
-  light?: "none" | "left" | "right" | "only";
+  light?: "none" | "left" | "right";
   /** The value's lettering: the normal typeface, or a 5 × 7 dot matrix like a character LCD. */
   font?: "normal" | "dot";
   /** What the display prints: title and value (default), the value only, the title only, or none (an icon and the light alone). An outside title is not affected. */
@@ -132,7 +125,7 @@ export class RamsDisplay extends Piece<DisplayConfig> {
       .lamp { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--_lens); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35); }
       .lamp-only .lamp { width: 16px; height: 16px; }
       .lamp.on { background: var(--l); box-shadow: 0 0 max(var(--_glow), 6px) 1px color-mix(in srgb, var(--l) 85%, transparent), inset 0 0 2px rgba(255, 255, 255, 0.6); }
-      .lamp.red { --l: var(--_alert); } .lamp.orange { --l: var(--_orange); } .lamp.blue { --l: var(--_blue); } .lamp.green { --l: var(--_green); } .lamp.grey { --l: var(--_grey); }
+      ${toneVars(".lamp", "--l", { red: "var(--_alert)" })}
       .title { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); }
       /* icon and text on one centre line; the unit sits on the text's baseline */
       .value { display: flex; align-items: center; line-height: 1.1; }
@@ -187,34 +180,8 @@ export class RamsDisplay extends Piece<DisplayConfig> {
           schema: [
             { name: "rules_entity", selector: { entity: {} } },
             { name: "alert_when", selector: { state: { multiple: true } }, context: { filter_entity: "entity" } },
-            {
-              name: "value_colours",
-              selector: {
-                object: {
-                  multiple: true,
-                  label_field: "value",
-                  description_field: "when",
-                  fields: {
-                    when: { label: "When the number is", required: true, selector: { select: { mode: "dropdown", options: [{ value: "above", label: "Above" }, { value: "below", label: "Below" }] } } },
-                    value: { label: "Value", required: true, selector: { number: { mode: "box", step: "any" } } },
-                    tone: { label: "Colour", required: true, selector: { select: { mode: "dropdown", options: TONES.filter(([v]) => v !== "neutral").map(([value, label]) => ({ value, label })) } } },
-                  },
-                },
-              },
-            },
-            {
-              name: "state_colours",
-              selector: {
-                object: {
-                  multiple: true,
-                  label_field: "state",
-                  fields: {
-                    state: { label: "State", required: true, selector: { text: {} } },
-                    tone: { label: "Colour", required: true, selector: { select: { mode: "dropdown", options: TONES.filter(([v]) => v !== "neutral").map(([value, label]) => ({ value, label })) } } },
-                  },
-                },
-              },
-            },
+            valueRulesField(),
+            stateColoursField(),
           ],
         },
       ],
@@ -260,10 +227,9 @@ export class RamsDisplay extends Piece<DisplayConfig> {
     // the title is printed below the display unless it is told to sit inside, or the display shows nothing but the title
     const outside = !!this.outside();
     const inside = !!title && !outside;
-    const legacyOnly = c.light === "only";
-    const show = legacyOnly ? "none" : (c.show ?? "all");
+    const show = c.show ?? "all";
     // a lamp with nothing else to show stands alone, in the middle
-    const light = !this.lamp() ? "none" : legacyOnly || (show === "none" && !c.icon) ? "only" : c.light!;
+    const light = !this.lamp() ? "none" : show === "none" && !c.icon ? "only" : c.light!;
     const notext = show === "none" && light !== "only";
     const showTitle = inside && (show === "all" || show === "title");
     const showValue = show === "all" || show === "value";

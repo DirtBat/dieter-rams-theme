@@ -3,7 +3,7 @@ import { customElement, state } from "lit/decorators.js";
 import { Piece } from "../shared/piece";
 import { formEditor } from "../shared/form-editor";
 import { Press } from "../shared/press";
-import { canWarn, readState, TONES, type StateRules, type Tone } from "../shared/state-rules";
+import { canWarn, readState, stateColoursField, TONES, valueRulesField, type StateRules, type Tone } from "../shared/state-rules";
 import { tokens } from "../shared/styles";
 import { keyStyles } from "../shared/key";
 import { actionFields, computeLabel, computeHelper, dropdown, layoutFields } from "../shared/form";
@@ -157,19 +157,8 @@ export class RamsButton extends Piece<ButtonConfig> {
             { name: "rules_entity", selector: { entity: {} } },
             { name: "selected_when", selector: { state: { multiple: true } }, context: { filter_entity: "entity" } },
             { name: "alert_when", selector: { state: { multiple: true } }, context: { filter_entity: "entity" } },
-            {
-              name: "state_colours",
-              selector: {
-                object: {
-                  multiple: true,
-                  label_field: "state",
-                  fields: {
-                    state: { label: "State", selector: { text: {} }, required: true },
-                    tone: { selector: { select: { mode: "dropdown", options: ["red", "orange", "blue", "green", "grey"] } }, required: true },
-                  },
-                },
-              },
-            },
+            valueRulesField(),
+            stateColoursField(),
           ],
         },
       ],
