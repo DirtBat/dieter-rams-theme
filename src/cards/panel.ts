@@ -54,11 +54,7 @@ export class RamsPanel extends Piece<PanelConfig> {
       .body.scaled { position: absolute; flex: none; transform-origin: 0 0; }
       /* square studs: the pieces are as wide as their columns and sit centred in the plate */
       .plate.studs .body:not(.scaled) { width: max-content; max-width: 100%; margin-inline: auto; }
-      /* height left to the content (auto): the plate is exactly as tall as its content, so the margin is the same on all four sides;
-         if it is ever taller (a neighbour in the same row), the pieces sit in the middle. A height you set leaves the space below. */
-      .plate.centred .grid { margin-block: auto; }
-      .plate.centred .title { margin-top: auto; }
-      .plate.centred .title + .grid { margin-top: 0; }
+      /* the pieces always start at the top; space left over (a taller neighbour in the same row) stays at the bottom, inside the plate */
       /* the grid counts in half rows: two of them and the gap between make one row, so a label (half a row) and a whole row line up */
       .grid { --rams-card-radius: var(--_radius); --_half: calc((var(--_row) - var(--_gap)) / 2); display: grid; gap: var(--_gap); grid-auto-rows: var(--_half); }
       /* A panel inside a panel draws its frame in the surrounding gap, so its grid continues the outer grid's lines. */
@@ -130,12 +126,6 @@ export class RamsPanel extends Piece<PanelConfig> {
     return false;
   }
 
-  /** A height you set leaves the spare space below; otherwise the pieces sit in the middle. On a dashboard the height is HA's Layout tab
-   * (grid_options rows); inside a panel it is the panel's own rows. The panel's own rows do not anchor a panel on the dashboard. */
-  private heightSet(): boolean {
-    return this.hasAttribute("nested") ? typeof this.config?.rows === "number" : typeof this.config?.grid_options?.rows === "number";
-  }
-
   private watcher?: ResizeObserver;
 
   /**
@@ -202,12 +192,10 @@ export class RamsPanel extends Piece<PanelConfig> {
     body.classList.toggle("scaled", shrink);
     const set_ = (k: string, v: string) => { if (body.style.getPropertyValue(k) !== v) body.style.setProperty(k, v); };
     const w = this.config?.stretch ? innerW / scale : studsW;
-    const innerH = drawn - padY;
-    const top = this.heightSet() ? 0 : (innerH - content * scale) / 2;
     set_("width", shrink ? `${w}px` : "");
     set_("height", shrink ? `${content}px` : "");
     set_("left", shrink ? `${px(cs.paddingLeft) + px(cs.borderLeftWidth) + (innerW - w * scale) / 2}px` : "");
-    set_("top", shrink ? `${px(cs.paddingTop) + px(cs.borderTopWidth) + Math.max(0, top)}px` : "");
+    set_("top", shrink ? `${px(cs.paddingTop) + px(cs.borderTopWidth) }px` : "");
     set_("transform", shrink ? `scale(${scale})` : "");
   };
 
@@ -263,8 +251,7 @@ export class RamsPanel extends Piece<PanelConfig> {
     const frame = c.frame ?? this.defaultFrame;
     const screws = !!c.screws && frame !== "none" && !this.hasAttribute("nested");
     const studs = !c.stretch;
-    const centred = !this.heightSet();
-    return html`<div style=${cssColour(c.background) && frame !== "none" ? `background: ${cssColour(c.background)}` : ""} class="plate f-${frame} ${screws ? "screwed" : ""} ${studs ? "studs" : ""} ${centred ? "centred" : ""}" @rams-rows=${this.onRows} @rams-value-size=${this.onValueSize} @click=${this.onClick} @pointerdown=${this.onDown} @pointerup=${this.press.up} @pointerleave=${this.press.up}>
+    return html`<div style=${cssColour(c.background) && frame !== "none" ? `background: ${cssColour(c.background)}` : ""} class="plate f-${frame} ${screws ? "screwed" : ""} ${studs ? "studs" : ""}" @rams-rows=${this.onRows} @rams-value-size=${this.onValueSize} @click=${this.onClick} @pointerdown=${this.onDown} @pointerup=${this.press.up} @pointerleave=${this.press.up}>
       ${screws ? html`<i class="screw tl"></i><i class="screw tr"></i><i class="screw bl"></i><i class="screw br"></i>` : nothing}
       <div class="body">
       ${c.title ? html`<div class="title">${c.title}</div>` : nothing}

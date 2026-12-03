@@ -9,7 +9,7 @@ Everything is editable in the HA visual editor. Status: in use. The editors and 
   - `rams-button`: a key in three shapes (square, wide, round), an optional lamp, state colours, tap and hold actions, and a stepper for thermostats
   - `rams-display`: text block with one or two lines, an optional lamp and icon, frames from none to a backlit screen
   - `rams-label`: a heading for a group of pieces, half a row high, with an optional hairline
-  - `rams-ruler`: a scale with a pointer or centre bar and an optional target mark; touch to set
+  - `rams-ruler`: a gauge: one or more scales (each with its own entity, range and setpoint), horizontal or vertical, in any of the five frames; touch to set
   - `rams-dial`: a round scale with a needle, a red mark and a target pointer; any arc
   - `rams-selector`: a knob or lever with one stop per option (a select, an input_select or an on/off switch)
   - `rams-artwork`, `rams-shelf`: cover pictures with a playing lamp and media keys

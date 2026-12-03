@@ -5,46 +5,52 @@ import { Piece } from "../shared/piece";
 import { clamp, defaultRange, readNumber, shownNumber, writeNumber } from "../shared/entity-value";
 import { tokens } from "../shared/styles";
 import { Press } from "../shared/press";
-import { actionFields, computeLabel, computeHelper, dropdown, layoutFields, num } from "../shared/form";
+import { actionFields, computeLabel, computeHelper, dropdown, layoutFields } from "../shared/form";
 import type { PieceConfig } from "../shared/types";
 
-export interface RulerConfig extends PieceConfig {
+/** One scale of the gauge, with its own entity, range, ticks and setpoint. */
+export interface GaugeTrack {
   entity?: string;
-  /** Several entities as one: the ruler shows the first that is playing (else the first), and a touch sets the value on all of them. Replaces entity. */
-  entities?: string[];
   attribute?: string;
-  /** Horizontal (default) or vertical: the lowest value at the bottom. */
-  orientation?: "horizontal" | "vertical";
+  /** Printed above (vertical) or beside (horizontal) the scale. Empty: the unit. */
+  name?: string;
+  unit?: string;
   min?: number;
   max?: number;
   step?: number;
+  /** Distance between the small tick marks. Empty: twenty steps over the scale. */
+  interval?: number;
+  /** Distance between the thick tick marks, counted from the minimum; they carry the numbers. Empty: first, middle and last. */
+  major?: number;
+  /** A second entity, such as a setpoint: a dark triangle beside the scale. A climate entity gives its target temperature. */
+  setpoint?: string;
+  /** From before: the attribute of the setpoint entity. */
+  setpoint_attribute?: string;
+  /** A fixed setpoint, used when no setpoint entity is set. Without a setpoint there is no triangle. */
+  setpoint_value?: number;
+  /** A fixed value, used when no entity is set. */
+  value?: number;
+}
+
+export interface RulerConfig extends PieceConfig, GaugeTrack {
+  /** The scales, side by side (vertical) or one under the other (horizontal), all in the one frame. Each has its own entity, range and setpoint. */
+  gauges?: GaugeTrack[];
+  /** Horizontal (default) or vertical: the lowest value at the bottom. */
+  orientation?: "horizontal" | "vertical";
   /** Zero (or the middle) is at the centre; the value is drawn as a bar from the centre. */
   centre?: boolean;
-  /** A second entity, such as a setpoint: a dark triangle above the scale, as on the dial. A climate entity gives its target temperature. */
-  setpoint?: string;
-  /** A fixed setpoint, used when no setpoint entity is set. */
-  setpoint_value?: number;
   /** From before: read as the setpoint. */
   target_entity?: string;
   target_attribute?: string;
-  /** Tap or drag on the scale sets the value on the entity. */
+  /** Tap or drag on a scale sets the value on its entity. */
   interactive?: boolean;
-  /** Show min / middle / max under the scale. */
+  /** The numbers at the thick tick marks. */
   labels?: boolean;
-  unit?: string;
-  /** A fixed value, used when no entity is set. */
-  value?: number;
-  /** Distance between the small tick marks. Empty: twenty steps over the scale. */
-  interval?: number;
-  /** Distance between the thick tick marks, counted from the minimum. Empty: first, middle and last. */
-  major?: number;
-  /** Printed with the ruler: above, below, left or right of it. */
+  /** Printed with the gauge: above, below, left or right of it. */
   title?: string;
   title_position?: "above" | "below" | "left" | "right";
-  /** The value as a number under the scale. */
+  /** Each value as a number as well (under the scale; beside the name when horizontal). */
   number?: boolean;
-  /** No longer used: the number is always centred under the scale. */
-  align?: "start" | "center" | "end";
 }
 
 @customElement("rams-ruler")
@@ -64,7 +70,7 @@ export class RamsRuler extends Piece<RulerConfig> {
     return !this.config?.interactive && super.actionable();
   }
 
-  @state() private drag?: number;
+  @state() private drag?: { i: number; v: number };
 
   static styles = [
     tokens,
@@ -75,63 +81,99 @@ export class RamsRuler extends Piece<RulerConfig> {
       .outer { position: absolute; height: 12px; line-height: 12px; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .outer.left { text-align: left; } .outer.right { text-align: right; } .outer.center { text-align: center; }
       .probe { position: absolute; visibility: hidden; white-space: nowrap; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
-      /* the reading, centred under the scale; the unit as on the display */
-      .num { display: flex; justify-content: center; align-items: baseline; gap: 3px; font-size: 12px; line-height: 12px; color: var(--_ink); }
-      .num .unit { font-size: 11px; color: var(--_muted); }
-      .wrap { box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 0 2px; }
-      .track { position: relative; height: 24px; touch-action: none; }
-      .track.interactive { cursor: pointer; }
-      .line { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--_muted); }
-      .tick { position: absolute; top: 50%; width: 1px; height: 6px; background: var(--_muted); transform: translateY(-50%); }
-      .tick.major { height: 12px; }
-      .bar { position: absolute; top: 50%; height: 4px; transform: translateY(-50%); background: var(--_ink); }
-      .pointer { position: absolute; top: 2px; bottom: 2px; width: 3px; margin-left: -1.5px; background: var(--_red); }
-      /* the setpoint: the dial's dark triangle, above the scale and pointing at it */
-      .sp { position: absolute; top: 0; width: 0; height: 0; margin-left: -5px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid var(--_ink); }
-      .labels { display: flex; justify-content: space-between; font-size: 10px; line-height: 12px; color: var(--_muted); }
-      /* vertical: the same scale turned up, lowest value at the bottom */
-      /* vertical: scale and end labels side by side, the reading centred under them */
-      .wrap.v { display: grid; grid-template-columns: auto auto; grid-template-rows: minmax(0, 1fr) auto; justify-content: center; column-gap: 6px; row-gap: 4px; height: 100%; }
-      .v .num { grid-column: 1 / -1; }
-      .v .track { height: auto; }
-      .v .track { width: 24px; height: auto; flex: none; }
-      .v .line { left: 50%; right: auto; top: 0; bottom: 0; width: 1px; height: auto; }
-      .v .tick { left: 50%; top: auto; width: 6px; height: 1px; transform: translateX(-50%); }
-      .v .tick.major { width: 12px; height: 1px; }
-      .v .bar { left: 50%; top: auto; width: 4px; height: auto; transform: translateX(-50%); }
-      .v .pointer { left: 2px; right: 2px; top: auto; width: auto; height: 3px; margin: 0 0 -1.5px 0; }
-      .v .sp { left: 0; top: auto; margin: 0 0 -5px 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 7px solid var(--_ink); border-right: 0; }
-      .v .labels { flex-direction: column-reverse; align-items: flex-start; }
+
+      /* the whole gauge: every scale in the one frame. A framed gauge keeps some room inside it. */
+      .wrap { box-sizing: border-box; padding: 0 2px; }
+      .wrap.framed { padding: 8px; }
+      /* Display: black. A barrel with square ends, lit from above like the other displays: a black margin, then the metal, then the light. */
+      .wrap.barrel {
+        --bd: 90deg; --bp: 180deg;
+        border: 4px solid transparent; background-clip: padding-box; border-radius: 0; padding: 6px 8px;
+        background:
+          var(--_barrel-glow),
+          linear-gradient(var(--bp), rgba(0, 0, 0, 0.45), transparent 9%, transparent 91%, rgba(0, 0, 0, 0.45)),
+          linear-gradient(var(--bd), transparent 22%, rgba(255, 255, 255, 0.1) 27%, transparent 32%),
+          linear-gradient(var(--bd), #050504 0%, #14130f 7%, #3b3932 20%, #55524a 30%, #3a382f 40%, #24231e 58%, #11100d 78%, #060605 93%, #000 100%);
+      }
+      .wrap.barrel.v { --bd: 180deg; --bp: 90deg; }
+      .barrel .pointer { box-shadow: 0 0 max(var(--_glow), 4px) 1px color-mix(in srgb, var(--_red) 70%, transparent); }
+
+      .scale { position: relative; touch-action: none; }
+      .scale.interactive { cursor: pointer; }
+      .axis, .tick, .bar { position: absolute; }
+      .axis, .tick { background: var(--_ink); }
+      .bar { background: var(--_ink); }
+      .pointer { position: absolute; background: var(--_red); }
+      .lab { position: absolute; font-size: 11px; line-height: 1; color: var(--_muted); white-space: nowrap; }
+      .sp { position: absolute; width: 0; height: 0; }
+      .hd { font-size: 12px; line-height: 14px; color: var(--_ink); white-space: nowrap; }
+      .hd .rd { display: block; }
+      .hd .unit { font-size: 11px; color: var(--_muted); margin-left: 2px; }
+
+      /* horizontal: a grid of name and scale, one row for each scale; the scales line up */
+      .wrap.h { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 4px; align-items: start; --sh: 36px; }
+      .wrap.h.nolabels { --sh: 24px; }
+      .h .hd { min-height: var(--sh); padding-top: 3px; box-sizing: border-box; color: var(--_muted); }
+      .h .scale { height: var(--sh); margin: 4px 12px 0; }
+      .h .axis { left: 0; right: 0; top: 10px; height: 1.2px; }
+      .h .tick { top: 10px; width: 1px; height: 5px; }
+      .h .tick.major { height: 9px; }
+      .h .lab { top: 22px; transform: translateX(-50%); }
+      .h .pointer { top: 3px; width: 3.6px; height: 15px; margin-left: -1.8px; }
+      .h .bar { top: 10px; height: 4px; transform: translateY(-50%); }
+      .h .sp { top: -4px; margin-left: -4px; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 6px solid var(--_ink); }
+
+      /* vertical: a column for each scale, lowest value at the bottom, the numbers left of the thick ticks */
+      .wrap.v { display: flex; justify-content: center; align-items: stretch; gap: 6px; height: 100%; }
+      .v .col { display: flex; flex-direction: column; width: 52px; min-height: 0; }
+      .v .hd { position: relative; height: 14px; }
+      .v .hd > span { position: absolute; left: 34px; transform: translateX(-50%); }
+      .v .hd.rd { margin-top: 4px; }
+      .v .scale { flex: 1; min-height: 40px; margin: 12px 0 8px; }
+      .v .axis { left: 34px; top: 0; bottom: 0; width: 1.2px; }
+      .v .tick { left: 34px; width: 5px; height: 1px; transform: translate(-100%, 50%); }
+      .v .tick.major { width: 9px; }
+      .v .lab { right: 30px; transform: translateY(50%); }
+      .v .pointer { left: 27px; width: 15px; height: 3.6px; margin-bottom: -1.8px; }
+      .v .bar { left: 34px; width: 4px; transform: translateX(-50%); }
+      .v .sp { left: 45px; margin-bottom: -4px; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-right: 6px solid var(--_ink); }
     `,
   ];
 
   static getStubConfig(): RulerConfig {
-    return { type: "custom:rams-ruler", title: "Level", value: 40, min: 0, max: 100, interval: 5, major: 25, number: true, labels: true, columns: 6, rows: 2 };
+    return { type: "custom:rams-ruler", title: "Level", gauges: [{ value: 40, min: 0, max: 100, interval: 5, major: 25, unit: "%" }], labels: true, columns: 6, rows: 2 };
   }
 
   static getConfigForm() {
+    const number = (label: string) => ({ label, selector: { number: { step: "any", mode: "box" } } });
     return {
       schema: [
         { name: "title", selector: { text: {} } },
-        { name: "entity", selector: { entity: {} } },
-        { name: "entities", selector: { entity: { multiple: true } } },
-        { name: "attribute", selector: { attribute: {} }, context: { filter_entity: "entity" } },
-        { name: "setpoint", selector: { entity: {} } },
-        num("setpoint_value", undefined, undefined, { step: "any" }),
-        { name: "interactive", selector: { boolean: {} } },
         {
-          type: "grid",
-          name: "",
-          schema: [
-            { name: "min", selector: { number: { step: "any", mode: "box" } } },
-            { name: "max", selector: { number: { step: "any", mode: "box" } } },
-            { name: "step", selector: { number: { step: "any", mode: "box" } } },
-            { name: "unit", selector: { text: {} } },
-            num("value", undefined, undefined, { step: "any" }),
-            num("interval", undefined, undefined, { step: "any" }),
-            num("major", undefined, undefined, { step: "any" }),
-          ],
+          name: "gauges",
+          selector: {
+            object: {
+              multiple: true,
+              label_field: "entity",
+              description_field: "name",
+              fields: {
+                entity: { label: "Entity", selector: { entity: {} } },
+                attribute: { label: "Attribute", selector: { text: {} } },
+                name: { label: "Name", selector: { text: {} } },
+                unit: { label: "Unit", selector: { text: {} } },
+                min: number("Minimum"),
+                max: number("Maximum"),
+                step: number("Step"),
+                interval: number("Small ticks every"),
+                major: number("Thick ticks (numbers) every"),
+                setpoint: { label: "Setpoint entity", selector: { entity: {} } },
+                setpoint_value: number("Setpoint (fixed)"),
+                value: number("Value (fixed)"),
+              },
+            },
+          },
         },
+        { name: "interactive", selector: { boolean: {} } },
         {
           type: "grid",
           name: "",
@@ -140,9 +182,9 @@ export class RamsRuler extends Piece<RulerConfig> {
             dropdown("title_position", [["below", "Below"], ["above", "Above"], ["left", "Left"], ["right", "Right"]]),
           ],
         },
+        { name: "labels", selector: { boolean: {} } },
         { name: "number", selector: { boolean: {} } },
         { name: "centre", selector: { boolean: {} } },
-        { name: "labels", selector: { boolean: {} } },
         ...layoutFields(),
         ...actionFields(),
       ],
@@ -151,30 +193,27 @@ export class RamsRuler extends Piece<RulerConfig> {
     };
   }
 
-  /** The entities the ruler stands for. */
-  private all(): string[] {
-    const c = this.config;
-    return c?.entities?.length ? c.entities : c?.entity ? [c.entity] : [];
-  }
-
-  /** The one whose value is shown: the first that is playing or on, else the first. */
-  private lead(): string | undefined {
-    const list = this.all();
-    return list.find((e) => ["playing", "paused", "buffering", "on"].includes(this.hass?.states[e]?.state ?? "")) ?? list[0];
-  }
-
-  private range() {
+  /** The scales. A gauge from before (one entity, set on the card itself) is one scale. */
+  private tracks(): GaugeTrack[] {
     const c = this.config!;
-    const d = defaultRange(this.hass, this.lead());
-    return { min: c.min ?? d.min, max: c.max ?? d.max, step: c.step ?? d.step };
+    if (c.gauges?.length) return c.gauges;
+    return [{ entity: c.entity, attribute: c.attribute, name: c.name, unit: c.unit, min: c.min, max: c.max, step: c.step, interval: c.interval, major: c.major, setpoint: c.setpoint ?? c.target_entity, setpoint_attribute: c.target_attribute, setpoint_value: c.setpoint_value, value: c.value }];
+  }
+
+  private view(t: GaugeTrack) {
+    const d = defaultRange(this.hass, t.entity);
+    const min = t.min ?? d.min, max = t.max ?? d.max, step = t.step ?? d.step;
+    const span = max - min;
+    const steps = t.interval && t.interval > 0 && span > 0 ? Math.min(200, Math.max(1, Math.round(span / t.interval))) : 20;
+    return { min, max, step, span, steps };
   }
 
   private frac(v: number | undefined, min: number, max: number): number | undefined {
     return v === undefined ? undefined : Math.min(1, Math.max(0, (v - min) / (max - min)));
   }
 
-  private fromPointer(e: PointerEvent, el: HTMLElement) {
-    const r = this.range();
+  private fromPointer(e: PointerEvent, el: HTMLElement, t: GaugeTrack) {
+    const r = this.view(t);
     const box = el.getBoundingClientRect();
     const f = this.config?.orientation === "vertical"
       ? Math.min(1, Math.max(0, 1 - (e.clientY - box.top) / box.height))
@@ -182,28 +221,28 @@ export class RamsRuler extends Piece<RulerConfig> {
     return clamp(r.min + f * (r.max - r.min), r);
   }
 
-  private onDown = (e: PointerEvent) => {
+  private onDown(e: PointerEvent, i: number, t: GaugeTrack) {
     if (!this.config?.interactive) return;
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
-    this.drag = this.fromPointer(e, el);
-  };
-  private onMove = (e: PointerEvent) => {
-    if (this.drag === undefined) return;
-    this.drag = this.fromPointer(e, e.currentTarget as HTMLElement);
-  };
+    this.drag = { i, v: this.fromPointer(e, el, t) };
+  }
+  private onMove(e: PointerEvent, i: number, t: GaugeTrack) {
+    if (this.drag?.i !== i) return;
+    this.drag = { i, v: this.fromPointer(e, e.currentTarget as HTMLElement, t) };
+  }
   /** The browser took the gesture (for example to scroll): drop the drag, write nothing. */
   private onCancel = () => {
     this.drag = undefined;
   };
-  private onUp = () => {
-    if (this.drag !== undefined && this.hass) for (const e of this.all()) void writeNumber(this.hass, e, this.drag);
+  /** Lets go: the value goes to the entity of the scale that was touched, and to no other. */
+  private onUp(t: GaugeTrack) {
+    if (this.drag !== undefined && this.hass && t.entity) void writeNumber(this.hass, t.entity, this.drag.v);
     this.drag = undefined;
-  };
+  }
 
-  private fmt(v: number): string {
-    const s = Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100);
-    return `${v > 0 && this.config?.centre ? "+" : ""}${s}${this.config?.unit ?? ""}`;
+  private lab(v: number): string {
+    return `${v > 0 && this.config?.centre ? "+" : ""}${Math.round(v * 100) / 100}`;
   }
 
   @state() private cell?: CellLayout;
@@ -223,7 +262,7 @@ export class RamsRuler extends Piece<RulerConfig> {
     this.ro?.disconnect();
   }
 
-  /** The scale with its labels and reading is the object: centred in the cell, the title attached to it by the cell rules. */
+  /** The scales with their numbers are the object: centred in the cell, the title attached to it by the cell rules. */
   private measure(): void {
     const vertical = (x: RulerConfig) => x.orientation === "vertical";
     const c = this.config;
@@ -242,8 +281,8 @@ export class RamsRuler extends Piece<RulerConfig> {
       textWidth: probe ? Math.ceil(probe.getBoundingClientRect().width) + 2 : 0,
       objectHeight: c.orientation === "vertical" ? undefined : wrap?.offsetHeight,
     });
-    // An exception to the cell rules (decided 29 Nov, as for the dial): a horizontal ruler does not mirror its bands. Title above or below,
-    // scale, labels and reading are one group, centred in the cell, so a ruler with a title fits one and a half rows instead of two and a half.
+    // An exception to the cell rules (decided 29 Nov, as for the dial): a horizontal gauge does not mirror its bands. Title above or below,
+    // scales and numbers are one group, centred in the cell, so a gauge with a title fits one and a half rows instead of two and a half.
     if (!vertical(c) && wrap && (title === "above" || title === "below")) {
       const H = el.clientHeight, W = el.clientWidth, wh = wrap.offsetHeight, TB = 16;
       const y0 = Math.max(0, (H - wh - TB) / 2);
@@ -253,7 +292,7 @@ export class RamsRuler extends Piece<RulerConfig> {
       next.key = { ...next.key, y: Math.max(0, (el.clientHeight - wrap.offsetHeight) / 2), h: wrap.offsetHeight };
     }
     if (JSON.stringify(next) !== JSON.stringify(this.cell)) this.cell = next;
-    // Never spill out of the cell: when the scale, its labels and a title need more than the rows given, ask the panel for more.
+    // Never spill out of the cell: when the scales, their numbers and a title need more than the rows given, ask the panel for more.
     if (!vertical(c) && wrap) {
       const band = title === "above" || title === "below" ? 16 : 0;
       const need = this.rowsFor(wrap.offsetHeight + band);
@@ -261,44 +300,54 @@ export class RamsRuler extends Piece<RulerConfig> {
     }
   }
 
+  /** One scale: its ticks, numbers, pointer or centre bar, and setpoint triangle. */
+  private scale(t: GaugeTrack, i: number, value: number | undefined): TemplateResult {
+    const c = this.config!;
+    const { min, max, span, steps } = this.view(t);
+    const f = this.frac(value, min, max);
+    const sp = t.setpoint ? readNumber(this.hass, t.setpoint, t.setpoint_attribute) : t.setpoint_value;
+    const tf = this.frac(sp, min, max);
+    const ticks = Array.from({ length: steps + 1 }, (_, n) => n / steps);
+    const isMajor = (x: number) => (t.major && t.major > 0 ? Math.abs(Math.round((x * span) / t.major) * t.major - x * span) < span * 1e-6 || x === 0 || x === 1 : x === 0 || x === 0.5 || x === 1);
+    const vertical = c.orientation === "vertical";
+    // along the scale: left for horizontal, bottom for vertical
+    const at = (x: number) => `${vertical ? "bottom" : "left"}:${x * 100}%`;
+    const bar = f === undefined || !c.centre ? nothing
+      : html`<div class="bar" style="${at(Math.min(f, 0.5))};${vertical ? "height" : "width"}:${Math.abs(f - 0.5) * 100}%"></div>`;
+    return html`<div class="scale ${c.interactive ? "interactive" : ""}"
+      @pointerdown=${(e: PointerEvent) => this.onDown(e, i, t)} @pointermove=${(e: PointerEvent) => this.onMove(e, i, t)}
+      @pointerup=${() => this.onUp(t)} @pointercancel=${this.onCancel}>
+      <div class="axis"></div>
+      ${ticks.map((x) => html`<div class="tick ${isMajor(x) ? "major" : ""}" style="${at(x)}"></div>`)}
+      ${c.labels ? ticks.filter(isMajor).map((x) => html`<span class="lab" style="${at(x)}">${this.lab(min + x * span)}</span>`) : nothing}
+      ${bar}
+      ${tf === undefined ? nothing : html`<div class="sp" style="${at(tf)}"></div>`}
+      ${f === undefined || c.centre ? nothing : html`<div class="pointer" style="${at(f)}"></div>`}
+    </div>`;
+  }
+
   protected render(): TemplateResult | typeof nothing {
     const c = this.config;
     if (!c) return nothing;
-    const { min, max } = this.range();
-    const value = this.drag ?? (this.all().length ? readNumber(this.hass, this.lead(), c.attribute) : c.value);
-    const f = this.frac(value, min, max);
-    const sp = c.setpoint ? readNumber(this.hass, c.setpoint) : c.target_entity ? readNumber(this.hass, c.target_entity, c.target_attribute) : c.setpoint_value;
-    const tf = this.frac(sp, min, max);
-    const span = max - min;
-    const steps = c.interval && c.interval > 0 && span > 0 ? Math.min(200, Math.max(1, Math.round(span / c.interval))) : 20;
-    const ticks = Array.from({ length: steps + 1 }, (_, i) => i / steps);
-    const isMajor = (t: number) => (c.major && c.major > 0 ? Math.abs(Math.round((t * span) / c.major) * c.major - t * span) < span * 1e-6 || t === 0 || t === 1 : t === 0 || t === 0.5 || t === 1);
     const vertical = c.orientation === "vertical";
-    const pct = (x: number) => `${x * 100}%`;
-    // along the scale: left for horizontal, bottom for vertical
-    const at = (x: number) => `${vertical ? "bottom" : "left"}:${pct(x)}`;
-    const bar = f === undefined || !c.centre ? nothing
-      : html`<div class="bar" style="${at(Math.min(f, 0.5))};${vertical ? "height" : "width"}:${pct(Math.abs(f - 0.5))}"></div>`;
+    const frame = c.frame ?? "none";
+    const cls = [vertical ? "v" : "h", frame !== "none" ? "framed" : "", frame === "black" ? "barrel" : "", !c.labels ? "nolabels" : ""].filter(Boolean).join(" ");
+    const parts = this.tracks().map((t, i) => {
+      const value = this.drag?.i === i ? this.drag.v : t.entity ? readNumber(this.hass, t.entity, t.attribute) : t.value;
+      const head = t.name?.trim() || t.unit || "";
+      const text = value === undefined ? nothing : html`${value > 0 && c.centre ? "+" : ""}${shownNumber(this.hass, t.entity, t.attribute, value, this.drag?.i === i)}${t.unit && t.name?.trim() ? html`<span class="unit">${t.unit}</span>` : nothing}`;
+      const scale = this.scale(t, i, value);
+      if (vertical) return html`<div class="col"><div class="hd"><span>${head}</span></div>${scale}${c.number ? html`<div class="hd rd"><span>${text}</span></div>` : nothing}</div>`;
+      return html`<div class="hd">${head}${c.number ? html`<span class="rd">${text}</span>` : nothing}</div>${scale}`;
+    });
     const title = c.title?.trim() ?? "";
-    // the labels and the reading are bands under the scale; the same room is kept free above it, so the scale itself sits on the cell's centre line
-    const ruler = html`<div class="wrap ${vertical ? "v" : ""}">
-      <div class="track ${c.interactive ? "interactive" : ""}" @pointerdown=${this.onDown} @pointermove=${this.onMove} @pointerup=${this.onUp} @pointercancel=${this.onCancel}>
-        <div class="line"></div>
-        ${ticks.map((t) => html`<div class="tick ${isMajor(t) ? "major" : ""}" style="${at(t)}"></div>`)}
-        ${bar}
-        ${tf === undefined ? nothing : html`<div class="sp" style="${at(tf)}"></div>`}
-        ${f === undefined || c.centre ? nothing : html`<div class="pointer" style="${at(f)}"></div>`}
-      </div>
-      ${c.labels ? html`<div class="labels"><span>${this.fmt(min)}</span>${c.centre ? html`<span>${this.fmt(0)}</span>` : nothing}<span>${this.fmt(max)}</span></div>` : nothing}
-      ${c.number && value !== undefined ? html`<div class="num"><span>${value > 0 && c.centre ? "+" : ""}${shownNumber(this.hass, this.lead(), c.attribute, value, this.drag !== undefined)}</span>${c.unit ? html`<span class="unit">${c.unit}</span>` : nothing}</div>` : nothing}
-    </div>`;
     const L = this.cell;
     const box = (r: { x: number; y: number; w: number; h: number }) => `left:${r.x}px; top:${r.y}px; width:${r.w}px; height:${r.h}px`;
     const objStyle = L ? (vertical ? box(L.key) : `left:${L.key.x}px; top:${L.key.y}px; width:${L.key.w}px`) : "left:0; top:0; right:0; visibility:hidden";
     return html`<div class="cell">
       ${title ? html`<span class="probe">${title}</span>` : nothing}
       ${title && L?.text ? html`<span class="outer ${L.text.align}" style=${box(L.text)}>${title}</span>` : nothing}
-      <div class="obj" style=${objStyle}>${ruler}</div>
+      <div class="obj" style=${objStyle}><div class="wrap ${cls}">${parts}</div></div>
     </div>`;
   }
 }

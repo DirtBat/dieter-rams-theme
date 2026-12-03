@@ -936,6 +936,8 @@ const tokens = i$3`
     /* the black display: a black field with yellow-green lights, like a vintage radio tuner */
     --_led-bg: var(--rams-led-bg, linear-gradient(180deg, #0a0b08 0%, #12140e 100%));
     --_led-ink: var(--rams-led-ink, #c6e63c);
+    /* the light over a barrel (the gauge on a black display): four LEDs above it, in the display's own colour, like the LCD's backlight */
+    --_barrel-glow: var(--rams-barrel-glow, radial-gradient(ellipse 16% 70% at 12.5% -12%, rgba(198, 230, 60, 0.12), rgba(198, 230, 60, 0) 72%), radial-gradient(ellipse 16% 70% at 37.5% -12%, rgba(198, 230, 60, 0.12), rgba(198, 230, 60, 0) 72%), radial-gradient(ellipse 16% 70% at 62.5% -12%, rgba(198, 230, 60, 0.12), rgba(198, 230, 60, 0) 72%), radial-gradient(ellipse 16% 70% at 87.5% -12%, rgba(198, 230, 60, 0.12), rgba(198, 230, 60, 0) 72%));
     font-family: var(--rams-font, "Helvetica Neue", Helvetica, Arial, sans-serif);
     color: var(--_ink);
     display: block;
@@ -1073,8 +1075,9 @@ const LABELS = {
   major: "Thick ticks every",
   interval: "Ticks every",
   step: "Step when set by touch",
-  number: "Show the number",
-  labels: "Show the end values",
+  number: "Show the number as well",
+  labels: "Numbers on the scale",
+  gauges: "Gauges",
   centre: "Zero in the centre",
   setpoint: "Setpoint",
   setpoint_value: "Fixed setpoint",
@@ -1099,7 +1102,8 @@ const HELPERS = {
   options: "Optional. Rename an option, give it an icon, put them in another order or leave one out. Type each option exactly as the entity names it. Left empty: all of the entity's options, as named. To turn on HA scenes instead, leave the entity empty and give each option a scene: the current option is then the scene turned on last.",
   player_from: "Optional. An input_select that says where to play, for example one that names the room to play in. A tapped tile then plays on the player it names; the player above is the fallback.",
   players: "Optional. Which player goes with which option. Left empty, an option is matched by its name: the option Kitchen finds the media player called Kitchen.",
-  entities: "Optional, instead of the entity: several at once, for example all your speakers. The ruler shows the one that is playing; a touch sets the value on every one of them.",
+  entities: "Optional, instead of the entity: several at once, for example all your speakers. The dial shows the one that is playing; a touch sets the value on every one of them.",
+  gauges: "One scale for each entity, each with its own range, ticks and setpoint, side by side (vertical) or one under the other (horizontal), all inside the one frame. A setpoint triangle only shows where you set a setpoint. Touch to set changes only the scale you touch.",
   labels_position: "Above or below a horizontal lever, left or right of a vertical one. A side that does not fit is turned to the nearest that does.",
   setpoint: "Optional. A second entity, for example the heating setpoint: a dark triangle pointing at the scale. A climate entity gives its target temperature.",
   setpoint_value: "A fixed setpoint, used when no setpoint entity is set.",
@@ -2777,12 +2781,10 @@ let RamsPanel = class extends Piece {
         if (body.style.getPropertyValue(k2) !== v2) body.style.setProperty(k2, v2);
       };
       const w2 = ((_k = this.config) == null ? void 0 : _k.stretch) ? innerW / scale : studsW;
-      const innerH = drawn - padY;
-      const top = this.heightSet() ? 0 : (innerH - content * scale) / 2;
       set_("width", shrink ? `${w2}px` : "");
       set_("height", shrink ? `${content}px` : "");
       set_("left", shrink ? `${px(cs.paddingLeft) + px(cs.borderLeftWidth) + (innerW - w2 * scale) / 2}px` : "");
-      set_("top", shrink ? `${px(cs.paddingTop) + px(cs.borderTopWidth) + Math.max(0, top)}px` : "");
+      set_("top", shrink ? `${px(cs.paddingTop) + px(cs.borderTopWidth)}px` : "");
       set_("transform", shrink ? `scale(${scale})` : "");
     };
     this.valueSizes = /* @__PURE__ */ new Map();
@@ -2862,12 +2864,6 @@ let RamsPanel = class extends Piece {
     }
     return false;
   }
-  /** A height you set leaves the spare space below; otherwise the pieces sit in the middle. On a dashboard the height is HA's Layout tab
-   * (grid_options rows); inside a panel it is the panel's own rows. The panel's own rows do not anchor a panel on the dashboard. */
-  heightSet() {
-    var _a2, _b, _c;
-    return this.hasAttribute("nested") ? typeof ((_a2 = this.config) == null ? void 0 : _a2.rows) === "number" : typeof ((_c = (_b = this.config) == null ? void 0 : _b.grid_options) == null ? void 0 : _c.rows) === "number";
-  }
   updated() {
     var _a2;
     const grid = (_a2 = this.shadowRoot) == null ? void 0 : _a2.querySelector(".grid");
@@ -2895,8 +2891,7 @@ let RamsPanel = class extends Piece {
     const frame = c2.frame ?? this.defaultFrame;
     const screws = !!c2.screws && frame !== "none" && !this.hasAttribute("nested");
     const studs = !c2.stretch;
-    const centred = !this.heightSet();
-    return b`<div style=${cssColour(c2.background) && frame !== "none" ? `background: ${cssColour(c2.background)}` : ""} class="plate f-${frame} ${screws ? "screwed" : ""} ${studs ? "studs" : ""} ${centred ? "centred" : ""}" @rams-rows=${this.onRows} @rams-value-size=${this.onValueSize} @click=${this.onClick} @pointerdown=${this.onDown} @pointerup=${this.press.up} @pointerleave=${this.press.up}>
+    return b`<div style=${cssColour(c2.background) && frame !== "none" ? `background: ${cssColour(c2.background)}` : ""} class="plate f-${frame} ${screws ? "screwed" : ""} ${studs ? "studs" : ""}" @rams-rows=${this.onRows} @rams-value-size=${this.onValueSize} @click=${this.onClick} @pointerdown=${this.onDown} @pointerup=${this.press.up} @pointerleave=${this.press.up}>
       ${screws ? b`<i class="screw tl"></i><i class="screw tr"></i><i class="screw bl"></i><i class="screw br"></i>` : A}
       <div class="body">
       ${c2.title ? b`<div class="title">${c2.title}</div>` : A}
@@ -2937,11 +2932,7 @@ RamsPanel.styles = [
       .body.scaled { position: absolute; flex: none; transform-origin: 0 0; }
       /* square studs: the pieces are as wide as their columns and sit centred in the plate */
       .plate.studs .body:not(.scaled) { width: max-content; max-width: 100%; margin-inline: auto; }
-      /* height left to the content (auto): the plate is exactly as tall as its content, so the margin is the same on all four sides;
-         if it is ever taller (a neighbour in the same row), the pieces sit in the middle. A height you set leaves the space below. */
-      .plate.centred .grid { margin-block: auto; }
-      .plate.centred .title { margin-top: auto; }
-      .plate.centred .title + .grid { margin-top: 0; }
+      /* the pieces always start at the top; space left over (a taller neighbour in the same row) stays at the bottom, inside the plate */
       /* the grid counts in half rows: two of them and the gap between make one row, so a label (half a row) and a whole row line up */
       .grid { --rams-card-radius: var(--_radius); --_half: calc((var(--_row) - var(--_gap)) / 2); display: grid; gap: var(--_gap); grid-auto-rows: var(--_half); }
       /* A panel inside a panel draws its frame in the surrounding gap, so its grid continues the outer grid's lines. */
@@ -2968,22 +2959,7 @@ let RamsRuler = class extends Piece {
   constructor() {
     super();
     this.press = new Press(this, () => this.actionable() ? this.config : void 0);
-    this.onDown = (e2) => {
-      var _a2;
-      if (!((_a2 = this.config) == null ? void 0 : _a2.interactive)) return;
-      const el = e2.currentTarget;
-      el.setPointerCapture(e2.pointerId);
-      this.drag = this.fromPointer(e2, el);
-    };
-    this.onMove = (e2) => {
-      if (this.drag === void 0) return;
-      this.drag = this.fromPointer(e2, e2.currentTarget);
-    };
     this.onCancel = () => {
-      this.drag = void 0;
-    };
-    this.onUp = () => {
-      if (this.drag !== void 0 && this.hass) for (const e2 of this.all()) void writeNumber(this.hass, e2, this.drag);
       this.drag = void 0;
     };
     this.addEventListener("pointerdown", this.press.down);
@@ -2997,31 +2973,38 @@ let RamsRuler = class extends Piece {
     return !((_a2 = this.config) == null ? void 0 : _a2.interactive) && super.actionable();
   }
   static getStubConfig() {
-    return { type: "custom:rams-ruler", title: "Level", value: 40, min: 0, max: 100, interval: 5, major: 25, number: true, labels: true, columns: 6, rows: 2 };
+    return { type: "custom:rams-ruler", title: "Level", gauges: [{ value: 40, min: 0, max: 100, interval: 5, major: 25, unit: "%" }], labels: true, columns: 6, rows: 2 };
   }
   static getConfigForm() {
+    const number = (label) => ({ label, selector: { number: { step: "any", mode: "box" } } });
     return {
       schema: [
         { name: "title", selector: { text: {} } },
-        { name: "entity", selector: { entity: {} } },
-        { name: "entities", selector: { entity: { multiple: true } } },
-        { name: "attribute", selector: { attribute: {} }, context: { filter_entity: "entity" } },
-        { name: "setpoint", selector: { entity: {} } },
-        num$1("setpoint_value", void 0, void 0, { step: "any" }),
-        { name: "interactive", selector: { boolean: {} } },
         {
-          type: "grid",
-          name: "",
-          schema: [
-            { name: "min", selector: { number: { step: "any", mode: "box" } } },
-            { name: "max", selector: { number: { step: "any", mode: "box" } } },
-            { name: "step", selector: { number: { step: "any", mode: "box" } } },
-            { name: "unit", selector: { text: {} } },
-            num$1("value", void 0, void 0, { step: "any" }),
-            num$1("interval", void 0, void 0, { step: "any" }),
-            num$1("major", void 0, void 0, { step: "any" })
-          ]
+          name: "gauges",
+          selector: {
+            object: {
+              multiple: true,
+              label_field: "entity",
+              description_field: "name",
+              fields: {
+                entity: { label: "Entity", selector: { entity: {} } },
+                attribute: { label: "Attribute", selector: { text: {} } },
+                name: { label: "Name", selector: { text: {} } },
+                unit: { label: "Unit", selector: { text: {} } },
+                min: number("Minimum"),
+                max: number("Maximum"),
+                step: number("Step"),
+                interval: number("Small ticks every"),
+                major: number("Thick ticks (numbers) every"),
+                setpoint: { label: "Setpoint entity", selector: { entity: {} } },
+                setpoint_value: number("Setpoint (fixed)"),
+                value: number("Value (fixed)")
+              }
+            }
+          }
         },
+        { name: "interactive", selector: { boolean: {} } },
         {
           type: "grid",
           name: "",
@@ -3030,9 +3013,9 @@ let RamsRuler = class extends Piece {
             dropdown("title_position", [["below", "Below"], ["above", "Above"], ["left", "Left"], ["right", "Right"]])
           ]
         },
+        { name: "labels", selector: { boolean: {} } },
         { name: "number", selector: { boolean: {} } },
         { name: "centre", selector: { boolean: {} } },
-        { name: "labels", selector: { boolean: {} } },
         ...layoutFields(),
         ...actionFields()
       ],
@@ -3040,39 +3023,50 @@ let RamsRuler = class extends Piece {
       computeHelper
     };
   }
-  /** The entities the ruler stands for. */
-  all() {
+  /** The scales. A gauge from before (one entity, set on the card itself) is one scale. */
+  tracks() {
     var _a2;
     const c2 = this.config;
-    return ((_a2 = c2 == null ? void 0 : c2.entities) == null ? void 0 : _a2.length) ? c2.entities : (c2 == null ? void 0 : c2.entity) ? [c2.entity] : [];
+    if ((_a2 = c2.gauges) == null ? void 0 : _a2.length) return c2.gauges;
+    return [{ entity: c2.entity, attribute: c2.attribute, name: c2.name, unit: c2.unit, min: c2.min, max: c2.max, step: c2.step, interval: c2.interval, major: c2.major, setpoint: c2.setpoint ?? c2.target_entity, setpoint_attribute: c2.target_attribute, setpoint_value: c2.setpoint_value, value: c2.value }];
   }
-  /** The one whose value is shown: the first that is playing or on, else the first. */
-  lead() {
-    const list = this.all();
-    return list.find((e2) => {
-      var _a2, _b;
-      return ["playing", "paused", "buffering", "on"].includes(((_b = (_a2 = this.hass) == null ? void 0 : _a2.states[e2]) == null ? void 0 : _b.state) ?? "");
-    }) ?? list[0];
-  }
-  range() {
-    const c2 = this.config;
-    const d2 = defaultRange(this.hass, this.lead());
-    return { min: c2.min ?? d2.min, max: c2.max ?? d2.max, step: c2.step ?? d2.step };
+  view(t2) {
+    const d2 = defaultRange(this.hass, t2.entity);
+    const min = t2.min ?? d2.min, max = t2.max ?? d2.max, step = t2.step ?? d2.step;
+    const span2 = max - min;
+    const steps = t2.interval && t2.interval > 0 && span2 > 0 ? Math.min(200, Math.max(1, Math.round(span2 / t2.interval))) : 20;
+    return { min, max, step, span: span2, steps };
   }
   frac(v2, min, max) {
     return v2 === void 0 ? void 0 : Math.min(1, Math.max(0, (v2 - min) / (max - min)));
   }
-  fromPointer(e2, el) {
+  fromPointer(e2, el, t2) {
     var _a2;
-    const r2 = this.range();
+    const r2 = this.view(t2);
     const box = el.getBoundingClientRect();
     const f2 = ((_a2 = this.config) == null ? void 0 : _a2.orientation) === "vertical" ? Math.min(1, Math.max(0, 1 - (e2.clientY - box.top) / box.height)) : Math.min(1, Math.max(0, (e2.clientX - box.left) / box.width));
     return clamp(r2.min + f2 * (r2.max - r2.min), r2);
   }
-  fmt(v2) {
-    var _a2, _b;
-    const s2 = Number.isInteger(v2) ? String(v2) : String(Math.round(v2 * 100) / 100);
-    return `${v2 > 0 && ((_a2 = this.config) == null ? void 0 : _a2.centre) ? "+" : ""}${s2}${((_b = this.config) == null ? void 0 : _b.unit) ?? ""}`;
+  onDown(e2, i2, t2) {
+    var _a2;
+    if (!((_a2 = this.config) == null ? void 0 : _a2.interactive)) return;
+    const el = e2.currentTarget;
+    el.setPointerCapture(e2.pointerId);
+    this.drag = { i: i2, v: this.fromPointer(e2, el, t2) };
+  }
+  onMove(e2, i2, t2) {
+    var _a2;
+    if (((_a2 = this.drag) == null ? void 0 : _a2.i) !== i2) return;
+    this.drag = { i: i2, v: this.fromPointer(e2, e2.currentTarget, t2) };
+  }
+  /** Lets go: the value goes to the entity of the scale that was touched, and to no other. */
+  onUp(t2) {
+    if (this.drag !== void 0 && this.hass && t2.entity) void writeNumber(this.hass, t2.entity, this.drag.v);
+    this.drag = void 0;
+  }
+  lab(v2) {
+    var _a2;
+    return `${v2 > 0 && ((_a2 = this.config) == null ? void 0 : _a2.centre) ? "+" : ""}${Math.round(v2 * 100) / 100}`;
   }
   firstUpdated() {
     this.ro = new ResizeObserver(() => this.measure());
@@ -3086,7 +3080,7 @@ let RamsRuler = class extends Piece {
     super.disconnectedCallback();
     (_a2 = this.ro) == null ? void 0 : _a2.disconnect();
   }
-  /** The scale with its labels and reading is the object: centred in the cell, the title attached to it by the cell rules. */
+  /** The scales with their numbers are the object: centred in the cell, the title attached to it by the cell rules. */
   measure() {
     var _a2;
     const vertical2 = (x2) => x2.orientation === "vertical";
@@ -3121,42 +3115,53 @@ let RamsRuler = class extends Piece {
       this.reportRows(Math.max(need, this.rowsSet() ?? 1));
     }
   }
+  /** One scale: its ticks, numbers, pointer or centre bar, and setpoint triangle. */
+  scale(t2, i2, value) {
+    const c2 = this.config;
+    const { min, max, span: span2, steps } = this.view(t2);
+    const f2 = this.frac(value, min, max);
+    const sp = t2.setpoint ? readNumber(this.hass, t2.setpoint, t2.setpoint_attribute) : t2.setpoint_value;
+    const tf = this.frac(sp, min, max);
+    const ticks = Array.from({ length: steps + 1 }, (_2, n3) => n3 / steps);
+    const isMajor = (x2) => t2.major && t2.major > 0 ? Math.abs(Math.round(x2 * span2 / t2.major) * t2.major - x2 * span2) < span2 * 1e-6 || x2 === 0 || x2 === 1 : x2 === 0 || x2 === 0.5 || x2 === 1;
+    const vertical2 = c2.orientation === "vertical";
+    const at2 = (x2) => `${vertical2 ? "bottom" : "left"}:${x2 * 100}%`;
+    const bar = f2 === void 0 || !c2.centre ? A : b`<div class="bar" style="${at2(Math.min(f2, 0.5))};${vertical2 ? "height" : "width"}:${Math.abs(f2 - 0.5) * 100}%"></div>`;
+    return b`<div class="scale ${c2.interactive ? "interactive" : ""}"
+      @pointerdown=${(e2) => this.onDown(e2, i2, t2)} @pointermove=${(e2) => this.onMove(e2, i2, t2)}
+      @pointerup=${() => this.onUp(t2)} @pointercancel=${this.onCancel}>
+      <div class="axis"></div>
+      ${ticks.map((x2) => b`<div class="tick ${isMajor(x2) ? "major" : ""}" style="${at2(x2)}"></div>`)}
+      ${c2.labels ? ticks.filter(isMajor).map((x2) => b`<span class="lab" style="${at2(x2)}">${this.lab(min + x2 * span2)}</span>`) : A}
+      ${bar}
+      ${tf === void 0 ? A : b`<div class="sp" style="${at2(tf)}"></div>`}
+      ${f2 === void 0 || c2.centre ? A : b`<div class="pointer" style="${at2(f2)}"></div>`}
+    </div>`;
+  }
   render() {
     var _a2;
     const c2 = this.config;
     if (!c2) return A;
-    const { min, max } = this.range();
-    const value = this.drag ?? (this.all().length ? readNumber(this.hass, this.lead(), c2.attribute) : c2.value);
-    const f2 = this.frac(value, min, max);
-    const sp = c2.setpoint ? readNumber(this.hass, c2.setpoint) : c2.target_entity ? readNumber(this.hass, c2.target_entity, c2.target_attribute) : c2.setpoint_value;
-    const tf = this.frac(sp, min, max);
-    const span2 = max - min;
-    const steps = c2.interval && c2.interval > 0 && span2 > 0 ? Math.min(200, Math.max(1, Math.round(span2 / c2.interval))) : 20;
-    const ticks = Array.from({ length: steps + 1 }, (_2, i2) => i2 / steps);
-    const isMajor = (t2) => c2.major && c2.major > 0 ? Math.abs(Math.round(t2 * span2 / c2.major) * c2.major - t2 * span2) < span2 * 1e-6 || t2 === 0 || t2 === 1 : t2 === 0 || t2 === 0.5 || t2 === 1;
     const vertical2 = c2.orientation === "vertical";
-    const pct = (x2) => `${x2 * 100}%`;
-    const at2 = (x2) => `${vertical2 ? "bottom" : "left"}:${pct(x2)}`;
-    const bar = f2 === void 0 || !c2.centre ? A : b`<div class="bar" style="${at2(Math.min(f2, 0.5))};${vertical2 ? "height" : "width"}:${pct(Math.abs(f2 - 0.5))}"></div>`;
+    const frame = c2.frame ?? "none";
+    const cls = [vertical2 ? "v" : "h", frame !== "none" ? "framed" : "", frame === "black" ? "barrel" : "", !c2.labels ? "nolabels" : ""].filter(Boolean).join(" ");
+    const parts = this.tracks().map((t2, i2) => {
+      var _a3, _b, _c, _d;
+      const value = ((_a3 = this.drag) == null ? void 0 : _a3.i) === i2 ? this.drag.v : t2.entity ? readNumber(this.hass, t2.entity, t2.attribute) : t2.value;
+      const head = ((_b = t2.name) == null ? void 0 : _b.trim()) || t2.unit || "";
+      const text = value === void 0 ? A : b`${value > 0 && c2.centre ? "+" : ""}${shownNumber(this.hass, t2.entity, t2.attribute, value, ((_c = this.drag) == null ? void 0 : _c.i) === i2)}${t2.unit && ((_d = t2.name) == null ? void 0 : _d.trim()) ? b`<span class="unit">${t2.unit}</span>` : A}`;
+      const scale = this.scale(t2, i2, value);
+      if (vertical2) return b`<div class="col"><div class="hd"><span>${head}</span></div>${scale}${c2.number ? b`<div class="hd rd"><span>${text}</span></div>` : A}</div>`;
+      return b`<div class="hd">${head}${c2.number ? b`<span class="rd">${text}</span>` : A}</div>${scale}`;
+    });
     const title = ((_a2 = c2.title) == null ? void 0 : _a2.trim()) ?? "";
-    const ruler = b`<div class="wrap ${vertical2 ? "v" : ""}">
-      <div class="track ${c2.interactive ? "interactive" : ""}" @pointerdown=${this.onDown} @pointermove=${this.onMove} @pointerup=${this.onUp} @pointercancel=${this.onCancel}>
-        <div class="line"></div>
-        ${ticks.map((t2) => b`<div class="tick ${isMajor(t2) ? "major" : ""}" style="${at2(t2)}"></div>`)}
-        ${bar}
-        ${tf === void 0 ? A : b`<div class="sp" style="${at2(tf)}"></div>`}
-        ${f2 === void 0 || c2.centre ? A : b`<div class="pointer" style="${at2(f2)}"></div>`}
-      </div>
-      ${c2.labels ? b`<div class="labels"><span>${this.fmt(min)}</span>${c2.centre ? b`<span>${this.fmt(0)}</span>` : A}<span>${this.fmt(max)}</span></div>` : A}
-      ${c2.number && value !== void 0 ? b`<div class="num"><span>${value > 0 && c2.centre ? "+" : ""}${shownNumber(this.hass, this.lead(), c2.attribute, value, this.drag !== void 0)}</span>${c2.unit ? b`<span class="unit">${c2.unit}</span>` : A}</div>` : A}
-    </div>`;
     const L2 = this.cell;
     const box = (r2) => `left:${r2.x}px; top:${r2.y}px; width:${r2.w}px; height:${r2.h}px`;
     const objStyle = L2 ? vertical2 ? box(L2.key) : `left:${L2.key.x}px; top:${L2.key.y}px; width:${L2.key.w}px` : "left:0; top:0; right:0; visibility:hidden";
     return b`<div class="cell">
       ${title ? b`<span class="probe">${title}</span>` : A}
       ${title && (L2 == null ? void 0 : L2.text) ? b`<span class="outer ${L2.text.align}" style=${box(L2.text)}>${title}</span>` : A}
-      <div class="obj" style=${objStyle}>${ruler}</div>
+      <div class="obj" style=${objStyle}><div class="wrap ${cls}">${parts}</div></div>
     </div>`;
   }
 };
@@ -3169,33 +3174,62 @@ RamsRuler.styles = [
       .outer { position: absolute; height: 12px; line-height: 12px; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--_muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .outer.left { text-align: left; } .outer.right { text-align: right; } .outer.center { text-align: center; }
       .probe { position: absolute; visibility: hidden; white-space: nowrap; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
-      /* the reading, centred under the scale; the unit as on the display */
-      .num { display: flex; justify-content: center; align-items: baseline; gap: 3px; font-size: 12px; line-height: 12px; color: var(--_ink); }
-      .num .unit { font-size: 11px; color: var(--_muted); }
-      .wrap { box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 0 2px; }
-      .track { position: relative; height: 24px; touch-action: none; }
-      .track.interactive { cursor: pointer; }
-      .line { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--_muted); }
-      .tick { position: absolute; top: 50%; width: 1px; height: 6px; background: var(--_muted); transform: translateY(-50%); }
-      .tick.major { height: 12px; }
-      .bar { position: absolute; top: 50%; height: 4px; transform: translateY(-50%); background: var(--_ink); }
-      .pointer { position: absolute; top: 2px; bottom: 2px; width: 3px; margin-left: -1.5px; background: var(--_red); }
-      /* the setpoint: the dial's dark triangle, above the scale and pointing at it */
-      .sp { position: absolute; top: 0; width: 0; height: 0; margin-left: -5px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid var(--_ink); }
-      .labels { display: flex; justify-content: space-between; font-size: 10px; line-height: 12px; color: var(--_muted); }
-      /* vertical: the same scale turned up, lowest value at the bottom */
-      /* vertical: scale and end labels side by side, the reading centred under them */
-      .wrap.v { display: grid; grid-template-columns: auto auto; grid-template-rows: minmax(0, 1fr) auto; justify-content: center; column-gap: 6px; row-gap: 4px; height: 100%; }
-      .v .num { grid-column: 1 / -1; }
-      .v .track { height: auto; }
-      .v .track { width: 24px; height: auto; flex: none; }
-      .v .line { left: 50%; right: auto; top: 0; bottom: 0; width: 1px; height: auto; }
-      .v .tick { left: 50%; top: auto; width: 6px; height: 1px; transform: translateX(-50%); }
-      .v .tick.major { width: 12px; height: 1px; }
-      .v .bar { left: 50%; top: auto; width: 4px; height: auto; transform: translateX(-50%); }
-      .v .pointer { left: 2px; right: 2px; top: auto; width: auto; height: 3px; margin: 0 0 -1.5px 0; }
-      .v .sp { left: 0; top: auto; margin: 0 0 -5px 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 7px solid var(--_ink); border-right: 0; }
-      .v .labels { flex-direction: column-reverse; align-items: flex-start; }
+
+      /* the whole gauge: every scale in the one frame. A framed gauge keeps some room inside it. */
+      .wrap { box-sizing: border-box; padding: 0 2px; }
+      .wrap.framed { padding: 8px; }
+      /* Display: black. A barrel with square ends, lit from above like the other displays: a black margin, then the metal, then the light. */
+      .wrap.barrel {
+        --bd: 90deg; --bp: 180deg;
+        border: 4px solid transparent; background-clip: padding-box; border-radius: 0; padding: 6px 8px;
+        background:
+          var(--_barrel-glow),
+          linear-gradient(var(--bp), rgba(0, 0, 0, 0.45), transparent 9%, transparent 91%, rgba(0, 0, 0, 0.45)),
+          linear-gradient(var(--bd), transparent 22%, rgba(255, 255, 255, 0.1) 27%, transparent 32%),
+          linear-gradient(var(--bd), #050504 0%, #14130f 7%, #3b3932 20%, #55524a 30%, #3a382f 40%, #24231e 58%, #11100d 78%, #060605 93%, #000 100%);
+      }
+      .wrap.barrel.v { --bd: 180deg; --bp: 90deg; }
+      .barrel .pointer { box-shadow: 0 0 max(var(--_glow), 4px) 1px color-mix(in srgb, var(--_red) 70%, transparent); }
+
+      .scale { position: relative; touch-action: none; }
+      .scale.interactive { cursor: pointer; }
+      .axis, .tick, .bar { position: absolute; }
+      .axis, .tick { background: var(--_ink); }
+      .bar { background: var(--_ink); }
+      .pointer { position: absolute; background: var(--_red); }
+      .lab { position: absolute; font-size: 11px; line-height: 1; color: var(--_muted); white-space: nowrap; }
+      .sp { position: absolute; width: 0; height: 0; }
+      .hd { font-size: 12px; line-height: 14px; color: var(--_ink); white-space: nowrap; }
+      .hd .rd { display: block; }
+      .hd .unit { font-size: 11px; color: var(--_muted); margin-left: 2px; }
+
+      /* horizontal: a grid of name and scale, one row for each scale; the scales line up */
+      .wrap.h { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 4px; align-items: start; --sh: 36px; }
+      .wrap.h.nolabels { --sh: 24px; }
+      .h .hd { min-height: var(--sh); padding-top: 3px; box-sizing: border-box; color: var(--_muted); }
+      .h .scale { height: var(--sh); margin: 4px 12px 0; }
+      .h .axis { left: 0; right: 0; top: 10px; height: 1.2px; }
+      .h .tick { top: 10px; width: 1px; height: 5px; }
+      .h .tick.major { height: 9px; }
+      .h .lab { top: 22px; transform: translateX(-50%); }
+      .h .pointer { top: 3px; width: 3.6px; height: 15px; margin-left: -1.8px; }
+      .h .bar { top: 10px; height: 4px; transform: translateY(-50%); }
+      .h .sp { top: -4px; margin-left: -4px; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 6px solid var(--_ink); }
+
+      /* vertical: a column for each scale, lowest value at the bottom, the numbers left of the thick ticks */
+      .wrap.v { display: flex; justify-content: center; align-items: stretch; gap: 6px; height: 100%; }
+      .v .col { display: flex; flex-direction: column; width: 52px; min-height: 0; }
+      .v .hd { position: relative; height: 14px; }
+      .v .hd > span { position: absolute; left: 34px; transform: translateX(-50%); }
+      .v .hd.rd { margin-top: 4px; }
+      .v .scale { flex: 1; min-height: 40px; margin: 12px 0 8px; }
+      .v .axis { left: 34px; top: 0; bottom: 0; width: 1.2px; }
+      .v .tick { left: 34px; width: 5px; height: 1px; transform: translate(-100%, 50%); }
+      .v .tick.major { width: 9px; }
+      .v .lab { right: 30px; transform: translateY(50%); }
+      .v .pointer { left: 27px; width: 15px; height: 3.6px; margin-bottom: -1.8px; }
+      .v .bar { left: 34px; width: 4px; transform: translateX(-50%); }
+      .v .sp { left: 45px; margin-bottom: -4px; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-right: 6px solid var(--_ink); }
     `
 ];
 __decorateClass$6([
@@ -4391,7 +4425,7 @@ __decorateClass([
 RamsDial = __decorateClass([
   t("rams-dial")
 ], RamsDial);
-console.info(`%c RAMS CARDS %c built ${"2026-11-30 12:21 UTC"}`, "background:#261201;color:#fff", "");
+console.info(`%c RAMS CARDS %c built ${"2026-12-03 10:40 UTC"}`, "background:#261201;color:#fff", "");
 const w = window;
 w.customCards = w.customCards ?? [];
 w.customCards.push(

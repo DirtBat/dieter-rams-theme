@@ -168,3 +168,10 @@ The rules are in the project document "Rams cards: modular layout framework". In
 - Ruler: exception to the mirrored bands (as the dial): title, scale, labels and reading are one group, centred; with a title it fits one and a half rows.
 - Corners: one card radius for everything on the dashboard (theme token `rams-card-radius`, default 17 px): panels and camera screens use it; pieces inside a panel get it less the margin and border.
 - Keypad: no inner margin; the screen and each row of keys take one grid row with the panel's gap, so they line up with the pieces beside it.
+
+## Gauge, panel alignment (2026-12-03)
+- The ruler is now a gauge. `gauges` is a list of scales, each with its own `entity`, `attribute`, `name`, `unit`, `min`, `max`, `step`, `interval`, `major`, `setpoint` / `setpoint_value` and fixed `value`. Vertical gauges put the scales side by side, horizontal ones one under the other; all share one frame, so the five frames (none, outline, raised plate, Display: light, Display: black) envelop every scale.
+- Numbers now sit at the thick tick marks (`labels`); `number` adds the value as a number as well (off by default). The setpoint triangle only appears where a setpoint is set.
+- Display: black draws a barrel with square ends: a black margin, brushed metal shaded across the gauge, lit from above by four LEDs (`rams-barrel-glow` in the theme: dim by day, brighter by night). Display: light uses the LCD's own backlight.
+- Touch to set changes only the scale that is touched. Breaking: `entities` and `align` on the ruler are gone. A ruler with `entity`, `min`, `max` and so on on the card itself still draws as one scale, but the editor only shows `gauges`.
+- Panels: the pieces always start at the top; leftover room stays at the bottom, inside the plate, so neighbouring panels of different height line up.

@@ -62,3 +62,5 @@ Dieter Rams:
       # LCD: a dim grey with a hint of green, backlit; dark ink
       rams-lcd-bg: "radial-gradient(ellipse 16% 70% at 12.5% -12%, rgba(236, 248, 205, 0.42), rgba(236, 248, 205, 0) 72%), radial-gradient(ellipse 16% 70% at 37.5% -12%, rgba(236, 248, 205, 0.42), rgba(236, 248, 205, 0) 72%), radial-gradient(ellipse 16% 70% at 62.5% -12%, rgba(236, 248, 205, 0.42), rgba(236, 248, 205, 0) 72%), radial-gradient(ellipse 16% 70% at 87.5% -12%, rgba(236, 248, 205, 0.42), rgba(236, 248, 205, 0) 72%), linear-gradient(180deg, #98a090 0%, #8b9385 55%, #7d8578 100%)"
       rams-lcd-ink: "#12160f"
+      # The barrel of the black display, lit from above by the same four LEDs, in the display's own colour
+      rams-barrel-glow: "radial-gradient(ellipse 16% 70% at 12.5% -12%, rgba(198, 230, 60, 0.38), rgba(198, 230, 60, 0) 72%), radial-gradient(ellipse 16% 70% at 37.5% -12%, rgba(198, 230, 60, 0.38), rgba(198, 230, 60, 0) 72%), radial-gradient(ellipse 16% 70% at 62.5% -12%, rgba(198, 230, 60, 0.38), rgba(198, 230, 60, 0) 72%), radial-gradient(ellipse 16% 70% at 87.5% -12%, rgba(198, 230, 60, 0.38), rgba(198, 230, 60, 0) 72%)"
