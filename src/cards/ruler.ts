@@ -85,15 +85,18 @@ export class RamsRuler extends Piece<RulerConfig> {
       /* the whole gauge: every scale in the one frame. A framed gauge keeps some room inside it. */
       .wrap { box-sizing: border-box; padding: 0 2px; }
       .wrap.framed { padding: 8px; }
-      /* Display: black. A barrel with square ends, lit from above like the other displays: a black margin, then the metal, then the light. */
+      /* Display: black. A barrel with square ends, brushed metal with black printing, in a black margin. It is lit from above by four LEDs;
+         at night the metal is darker (the room is), so the light shows. */
       .wrap.barrel {
         --bd: 90deg; --bp: 180deg;
+        --_ink: #14110d; --_muted: #14110d; text-shadow: none;
         border: 4px solid transparent; background-clip: padding-box; border-radius: 0; padding: 6px 8px;
         background:
           var(--_barrel-glow),
-          linear-gradient(var(--bp), rgba(0, 0, 0, 0.45), transparent 9%, transparent 91%, rgba(0, 0, 0, 0.45)),
-          linear-gradient(var(--bd), transparent 22%, rgba(255, 255, 255, 0.1) 27%, transparent 32%),
-          linear-gradient(var(--bd), #050504 0%, #14130f 7%, #3b3932 20%, #55524a 30%, #3a382f 40%, #24231e 58%, #11100d 78%, #060605 93%, #000 100%);
+          linear-gradient(var(--bp), rgba(0, 0, 0, 0.22), transparent 8%, transparent 92%, rgba(0, 0, 0, 0.22)),
+          linear-gradient(var(--bd), transparent 18%, rgba(255, 255, 255, 0.28) 26%, transparent 36%),
+          linear-gradient(var(--_barrel-shade), var(--_barrel-shade)),
+          linear-gradient(var(--bd), #6c6a62 0%, #928f85 8%, #b2afa4 22%, #cdcabf 30%, #aeab9f 40%, #94918a 56%, #7a776e 76%, #605e56 92%, #4b4a44 100%);
       }
       .wrap.barrel.v { --bd: 180deg; --bp: 90deg; }
       .barrel .pointer { box-shadow: 0 0 max(var(--_glow), 4px) 1px color-mix(in srgb, var(--_red) 70%, transparent); }
@@ -125,15 +128,15 @@ export class RamsRuler extends Piece<RulerConfig> {
 
       /* vertical: a column for each scale, lowest value at the bottom, the numbers left of the thick ticks */
       .wrap.v { display: flex; justify-content: center; align-items: stretch; gap: 6px; height: 100%; }
-      .v .col { display: flex; flex-direction: column; width: 52px; min-height: 0; }
-      .v .hd { position: relative; height: 14px; }
-      .v .hd > span { position: absolute; left: 34px; transform: translateX(-50%); }
+      /* a column is as wide as its widest text (name or reading) and never narrower than its scale; the scale stays centred under the text */
+      .v .col { display: flex; flex-direction: column; align-items: center; min-width: 68px; min-height: 0; }
+      .v .hd { height: 14px; max-width: 100%; text-align: center; overflow: hidden; text-overflow: ellipsis; }
       .v .hd.rd { margin-top: 4px; }
-      .v .scale { flex: 1; min-height: 40px; margin: 12px 0 8px; }
+      .v .scale { flex: 1; width: 68px; min-height: 40px; margin: 12px 0 8px; }
       .v .axis { left: 34px; top: 0; bottom: 0; width: 1.2px; }
       .v .tick { left: 34px; width: 5px; height: 1px; transform: translate(-100%, 50%); }
       .v .tick.major { width: 9px; }
-      .v .lab { right: 30px; transform: translateY(50%); }
+      .v .lab { right: 46px; transform: translateY(50%); }
       .v .pointer { left: 27px; width: 15px; height: 3.6px; margin-bottom: -1.8px; }
       .v .bar { left: 34px; width: 4px; transform: translateX(-50%); }
       .v .sp { left: 45px; margin-bottom: -4px; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-right: 6px solid var(--_ink); }
@@ -337,7 +340,7 @@ export class RamsRuler extends Piece<RulerConfig> {
       const head = t.name?.trim() || t.unit || "";
       const text = value === undefined ? nothing : html`${value > 0 && c.centre ? "+" : ""}${shownNumber(this.hass, t.entity, t.attribute, value, this.drag?.i === i)}${t.unit && t.name?.trim() ? html`<span class="unit">${t.unit}</span>` : nothing}`;
       const scale = this.scale(t, i, value);
-      if (vertical) return html`<div class="col"><div class="hd"><span>${head}</span></div>${scale}${c.number ? html`<div class="hd rd"><span>${text}</span></div>` : nothing}</div>`;
+      if (vertical) return html`<div class="col"><div class="hd">${head}</div>${scale}${c.number ? html`<div class="hd rd">${text}</div>` : nothing}</div>`;
       return html`<div class="hd">${head}${c.number ? html`<span class="rd">${text}</span>` : nothing}</div>${scale}`;
     });
     const title = c.title?.trim() ?? "";
