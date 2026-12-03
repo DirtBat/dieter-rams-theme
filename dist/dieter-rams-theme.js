@@ -3103,6 +3103,19 @@ let RamsRuler = class extends Piece {
     super.disconnectedCallback();
     (_a2 = this.ro) == null ? void 0 : _a2.disconnect();
   }
+  /** Gives each slot the size of the barrel and its own offset in it, so the metal's highlights line up. */
+  alignSlots() {
+    const barrel = this.renderRoot.querySelector(".wrap.barrel");
+    if (!barrel) return;
+    const b2 = barrel.getBoundingClientRect();
+    this.renderRoot.querySelectorAll(".slot").forEach((sl) => {
+      const r2 = sl.getBoundingClientRect();
+      sl.style.setProperty("--ww", `${b2.width}px`);
+      sl.style.setProperty("--wh", `${b2.height}px`);
+      sl.style.setProperty("--sx", `${r2.left - b2.left + sl.clientLeft}px`);
+      sl.style.setProperty("--sy", `${r2.top - b2.top + sl.clientTop}px`);
+    });
+  }
   /** The scales with their numbers are the object: centred in the cell, the title attached to it by the cell rules. */
   measure() {
     var _a2;
@@ -3110,6 +3123,7 @@ let RamsRuler = class extends Piece {
     const c2 = this.config;
     const el = this.renderRoot.querySelector(".cell");
     if (!c2 || !el) return;
+    this.alignSlots();
     const wrap = this.renderRoot.querySelector(".frm");
     const probe = this.renderRoot.querySelector(".probe");
     const gap = parseFloat(getComputedStyle(this).getPropertyValue("--_gap")) || 8;
@@ -3162,7 +3176,7 @@ let RamsRuler = class extends Piece {
     return b`<div class="scale ${c2.interactive ? "interactive" : ""} ${flip ? "flip" : ""}" style=${room}
       @pointerdown=${(e2) => this.onDown(e2, i2, t2)} @pointermove=${(e2) => this.onMove(e2, i2, t2)}
       @pointerup=${() => this.onUp(t2)} @pointercancel=${this.onCancel}>
-      ${barrel ? b`<div class="slot"></div>` : A}
+      ${barrel ? b`<div class="slot"></div><div class="line"></div>` : A}
       ${fill}
       <div class="axis"></div>
       ${ticks.map((x2) => b`<div class="tick ${isMajor(x2) ? "major" : ""}" style="${at2(x2)}"></div>`)}
@@ -3284,22 +3298,46 @@ RamsRuler.styles = [
       .h .flip .sp { top: auto; bottom: -4px; border-top: 0; border-bottom: 6px solid var(--_ink); }
       .h .hd.flip { padding-top: calc(var(--sh) - 17px); }
       .h .scale.flip { margin: 0 12px 4px; }
-      /* the barrel: the pointer runs in a black slot beside the ticks; the red line fills it from zero to the value */
-      .slot { position: absolute; background: #0d0c0a; box-shadow: inset 0 1px 2px #000, 0 1px 0 rgba(255, 255, 255, 0.35); }
+      /* the barrel: the pointer runs in a recessed slot beside the ticks; the red line fills it from zero to the value */
+      .slot {
+        position: absolute;
+        /* the same metal as the barrel, sized to the whole barrel and shifted by measure(), so the highlights run on through the slot; darker, being recessed */
+        background:
+          linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3)),
+          var(--_barrel-glow),
+          linear-gradient(var(--bd), transparent 18%, rgba(255, 255, 255, var(--_barrel-gloss)) 26%, transparent 36%),
+          linear-gradient(var(--_barrel-shade), var(--_barrel-shade)),
+          linear-gradient(var(--bd), #a09e95 0%, #bcb9af 8%, #d3d0c6 22%, #e6e3da 30%, #d2cfc5 40%, #c4c1b7 56%, #b6b3a9 76%, #a3a198 92%, #8f8d86 100%);
+        background-size: auto, var(--ww, 100%) var(--wh, 100%), var(--ww, 100%) var(--wh, 100%), auto, var(--ww, 100%) var(--wh, 100%);
+        background-position: 0 0, calc(var(--sx, 0px) * -1) calc(var(--sy, 0px) * -1), calc(var(--sx, 0px) * -1) calc(var(--sy, 0px) * -1), 0 0, calc(var(--sx, 0px) * -1) calc(var(--sy, 0px) * -1);
+        background-repeat: no-repeat;
+        /* no border: only a thin light edge, lighter than the surface, as on a recessed part */
+        box-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+      }
       .v .slot { left: calc(var(--L) + 1px); width: 11px; top: 0; bottom: 0; }
       .v .flip .slot { left: calc(var(--L) - 12px); }
-      .v.barrel .pointer { left: calc(var(--L) + 3px); width: 8px; }
-      .v.barrel .flip .pointer { left: calc(var(--L) - 11px); }
-      .h .slot { left: 0; right: 0; top: 0; height: 9px; }
+      .v.barrel .pointer { left: calc(var(--L) - 1px); width: 15px; }
+      .v.barrel .flip .pointer { left: calc(var(--L) - 14px); }
+      .h .slot { left: 0; right: 0; top: 0; height: 10px; }
       .h .flip .slot { top: auto; bottom: 0; }
+      /* only the line above the slot is a tick line; below it the light edge of the slot takes its place */
+      .h.barrel .scale:not(.flip) .axis { display: none; }
       /* from zero to the value, a darker red line in the slot, leading to the marker */
       .fill { position: absolute; background: color-mix(in srgb, var(--_red) 62%, #000); }
       .v .fill { left: calc(var(--L) + 5px); width: 3px; }
       .v .flip .fill { left: calc(var(--L) - 8px); }
       .h .fill { top: 3px; height: 3px; }
       .h .flip .fill { top: auto; bottom: 3px; }
-      .h.barrel .pointer { top: 1px; height: 8px; }
-      .h.barrel .flip .pointer { top: auto; bottom: 1px; }
+      .h.barrel .pointer { top: -2px; height: 14px; }
+      .h.barrel .flip .pointer { top: auto; bottom: -2px; }
+      /* the marker stands out from the slot with a white edge */
+      .barrel .pointer { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9); }
+      /* a black line runs the length of the slot; the dark red covers it from zero to the value */
+      .line { position: absolute; background: #000; }
+      .v .line { left: calc(var(--L) + 5px); width: 3px; top: 0; bottom: 0; }
+      .v .flip .line { left: calc(var(--L) - 8px); }
+      .h .line { top: 3px; height: 3px; left: 0; right: 0; }
+      .h .flip .line { top: auto; bottom: 3px; }
     `
 ];
 __decorateClass$6([
@@ -4500,7 +4538,7 @@ __decorateClass([
 RamsDial = __decorateClass([
   t("rams-dial")
 ], RamsDial);
-console.info(`%c RAMS CARDS %c built ${"2026-12-03 13:53 UTC"}`, "background:#261201;color:#fff", "");
+console.info(`%c RAMS CARDS %c built ${"2026-12-03 14:11 UTC"}`, "background:#261201;color:#fff", "");
 const w = window;
 w.customCards = w.customCards ?? [];
 w.customCards.push(
