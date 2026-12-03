@@ -50,6 +50,7 @@ export const tokens = css`
     --_led-ink: var(--rams-led-ink, #c6e63c);
     /* the light over a barrel (the gauge on a black display): none by day; by night four LEDs above it, like the LCD's backlight (set in the theme) */
     --_barrel-glow: var(--rams-barrel-glow, linear-gradient(transparent, transparent));
+    --_barrel-gloss: var(--rams-barrel-gloss, 0.28);
     --_barrel-shade: var(--rams-barrel-shade, transparent);
     font-family: var(--rams-font, "Helvetica Neue", Helvetica, Arial, sans-serif);
     color: var(--_ink);

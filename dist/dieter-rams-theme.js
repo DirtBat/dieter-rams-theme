@@ -938,6 +938,7 @@ const tokens = i$3`
     --_led-ink: var(--rams-led-ink, #c6e63c);
     /* the light over a barrel (the gauge on a black display): none by day; by night four LEDs above it, like the LCD's backlight (set in the theme) */
     --_barrel-glow: var(--rams-barrel-glow, linear-gradient(transparent, transparent));
+    --_barrel-gloss: var(--rams-barrel-gloss, 0.28);
     --_barrel-shade: var(--rams-barrel-shade, transparent);
     font-family: var(--rams-font, "Helvetica Neue", Helvetica, Arial, sans-serif);
     color: var(--_ink);
@@ -1079,6 +1080,8 @@ const LABELS = {
   number: "Show the number as well",
   labels: "Numbers on the scale",
   gauges: "Gauges",
+  scale_side: "Numbers and ticks",
+  reverse: "Reverse the scale",
   centre: "Zero in the centre",
   setpoint: "Setpoint",
   setpoint_value: "Fixed setpoint",
@@ -1104,6 +1107,8 @@ const HELPERS = {
   player_from: "Optional. An input_select that says where to play, for example one that names the room to play in. A tapped tile then plays on the player it names; the player above is the fallback.",
   players: "Optional. Which player goes with which option. Left empty, an option is matched by its name: the option Kitchen finds the media player called Kitchen.",
   entities: "Optional, instead of the entity: several at once, for example all your speakers. The dial shows the one that is playing; a touch sets the value on every one of them.",
+  scale_side: "Where the numbers and ticks go. Outside: the first half on one side and the second on the other, so two gauges side by side are mirror images.",
+  reverse: "Gauge: the lowest value at the top of a vertical scale, or at the right of a horizontal one. Dial: the scale runs the other way round.",
   gauges: "One scale for each entity, each with its own range, ticks and setpoint, side by side (vertical) or one under the other (horizontal), all inside the one frame. A setpoint triangle only shows where you set a setpoint. Touch to set changes only the scale you touch.",
   labels_position: "Above or below a horizontal lever, left or right of a vertical one. A side that does not fit is turned to the nearest that does.",
   setpoint: "Optional. A second entity, for example the heating setpoint: a dark triangle pointing at the scale. A climate entity gives its target temperature.",
@@ -2973,6 +2978,12 @@ let RamsRuler = class extends Piece {
     var _a2;
     return !((_a2 = this.config) == null ? void 0 : _a2.interactive) && super.actionable();
   }
+  /** Display: black is drawn round the gauge alone (see .frm), not round the whole card with its title. */
+  willUpdate(changed) {
+    var _a2;
+    super.willUpdate(changed);
+    if (changed.has("config") && ((_a2 = this.config) == null ? void 0 : _a2.frame) === "black") this.setAttribute("frame", "none");
+  }
   static getStubConfig() {
     return { type: "custom:rams-ruler", title: "Level", gauges: [{ value: 40, min: 0, max: 100, interval: 5, major: 25, unit: "%" }], labels: true, columns: 6, rows: 2 };
   }
@@ -3015,6 +3026,8 @@ let RamsRuler = class extends Piece {
           ]
         },
         { name: "labels", selector: { boolean: {} } },
+        dropdown("scale_side", [["normal", "Left, or below"], ["other", "Right, or above"], ["outside", "Outside: mirrored"]]),
+        { name: "reverse", selector: { boolean: {} } },
         { name: "number", selector: { boolean: {} } },
         { name: "centre", selector: { boolean: {} } },
         ...layoutFields(),
@@ -3042,10 +3055,11 @@ let RamsRuler = class extends Piece {
     return v2 === void 0 ? void 0 : Math.min(1, Math.max(0, (v2 - min) / (max - min)));
   }
   fromPointer(e2, el, t2) {
-    var _a2;
+    var _a2, _b;
     const r2 = this.view(t2);
     const box = el.getBoundingClientRect();
-    const f2 = ((_a2 = this.config) == null ? void 0 : _a2.orientation) === "vertical" ? Math.min(1, Math.max(0, 1 - (e2.clientY - box.top) / box.height)) : Math.min(1, Math.max(0, (e2.clientX - box.left) / box.width));
+    const raw = ((_a2 = this.config) == null ? void 0 : _a2.orientation) === "vertical" ? Math.min(1, Math.max(0, 1 - (e2.clientY - box.top) / box.height)) : Math.min(1, Math.max(0, (e2.clientX - box.left) / box.width));
+    const f2 = ((_b = this.config) == null ? void 0 : _b.reverse) ? 1 - raw : raw;
     return clamp(r2.min + f2 * (r2.max - r2.min), r2);
   }
   onDown(e2, i2, t2) {
@@ -3064,6 +3078,14 @@ let RamsRuler = class extends Piece {
   onUp(t2) {
     if (this.drag !== void 0 && this.hass && t2.entity) void writeNumber(this.hass, t2.entity, this.drag.v);
     this.drag = void 0;
+  }
+  /** Whether this scale has its numbers and ticks on the other side. */
+  flipped(i2, n3) {
+    var _a2, _b;
+    const side = (_a2 = this.config) == null ? void 0 : _a2.scale_side;
+    if (side === "other") return true;
+    if (side !== "outside") return false;
+    return ((_b = this.config) == null ? void 0 : _b.orientation) === "vertical" ? i2 >= Math.ceil(n3 / 2) : i2 < Math.floor(n3 / 2);
   }
   lab(v2) {
     var _a2;
@@ -3088,10 +3110,11 @@ let RamsRuler = class extends Piece {
     const c2 = this.config;
     const el = this.renderRoot.querySelector(".cell");
     if (!c2 || !el) return;
-    const wrap = this.renderRoot.querySelector(".wrap");
+    const wrap = this.renderRoot.querySelector(".frm");
     const probe = this.renderRoot.querySelector(".probe");
     const gap = parseFloat(getComputedStyle(this).getPropertyValue("--_gap")) || 8;
     const title = ((_a2 = c2.title) == null ? void 0 : _a2.trim()) ? c2.title_position ?? "below" : void 0;
+    const sp = c2.frame === "black" ? 8 : 4;
     const next = layoutCell({
       width: el.clientWidth,
       height: el.clientHeight,
@@ -3102,22 +3125,22 @@ let RamsRuler = class extends Piece {
       objectHeight: c2.orientation === "vertical" ? void 0 : wrap == null ? void 0 : wrap.offsetHeight
     });
     if (!vertical2(c2) && wrap && (title === "above" || title === "below")) {
-      const H2 = el.clientHeight, W = el.clientWidth, wh = wrap.offsetHeight, TB = 16;
+      const H2 = el.clientHeight, W = el.clientWidth, wh = wrap.offsetHeight, TB = 12 + sp;
       const y0 = Math.max(0, (H2 - wh - TB) / 2);
       next.key = { x: 0, y: title === "above" ? y0 + TB : y0, w: W, h: wh };
-      next.text = { x: 0, y: title === "above" ? y0 : y0 + wh + 4, w: W, h: 12, align: "center" };
+      next.text = { x: 0, y: title === "above" ? y0 : y0 + wh + sp, w: W, h: 12, align: "center" };
     } else if (!vertical2(c2) && wrap) {
       next.key = { ...next.key, y: Math.max(0, (el.clientHeight - wrap.offsetHeight) / 2), h: wrap.offsetHeight };
     }
     if (JSON.stringify(next) !== JSON.stringify(this.cell)) this.cell = next;
     if (!vertical2(c2) && wrap) {
-      const band = title === "above" || title === "below" ? 16 : 0;
+      const band = title === "above" || title === "below" ? 12 + sp : 0;
       const need = this.rowsFor(wrap.offsetHeight + band);
       this.reportRows(Math.max(need, this.rowsSet() ?? 1));
     }
   }
   /** One scale: its ticks, numbers, pointer or centre bar, and setpoint triangle. */
-  scale(t2, i2, value) {
+  scale(t2, i2, value, flip) {
     const c2 = this.config;
     const { min, max, span: span2, steps } = this.view(t2);
     const f2 = this.frac(value, min, max);
@@ -3126,13 +3149,21 @@ let RamsRuler = class extends Piece {
     const ticks = Array.from({ length: steps + 1 }, (_2, n3) => n3 / steps);
     const isMajor = (x2) => t2.major && t2.major > 0 ? Math.abs(Math.round(x2 * span2 / t2.major) * t2.major - x2 * span2) < span2 * 1e-6 || x2 === 0 || x2 === 1 : x2 === 0 || x2 === 0.5 || x2 === 1;
     const vertical2 = c2.orientation === "vertical";
-    const at2 = (x2) => `${vertical2 ? "bottom" : "left"}:${x2 * 100}%`;
-    const bar = f2 === void 0 || !c2.centre ? A : b`<div class="bar" style="${at2(Math.min(f2, 0.5))};${vertical2 ? "height" : "width"}:${Math.abs(f2 - 0.5) * 100}%"></div>`;
+    const side = vertical2 ? "bottom" : "left";
+    const pos = (x2) => c2.reverse ? 1 - x2 : x2;
+    const at2 = (x2) => `${side}:${pos(x2) * 100}%`;
+    const bar = f2 === void 0 || !c2.centre ? A : b`<div class="bar" style="${side}:${Math.min(pos(f2), 0.5) * 100}%;${vertical2 ? "height" : "width"}:${Math.abs(f2 - 0.5) * 100}%"></div>`;
+    const barrel = c2.frame === "black";
+    const fill = !barrel || c2.centre || f2 === void 0 ? A : b`<div class="fill" style="${c2.reverse ? vertical2 ? "top" : "right" : side}:0;${vertical2 ? "height" : "width"}:${f2 * 100}%"></div>`;
     const widest = c2.labels ? Math.max(0, ...ticks.filter(isMajor).map((x2) => this.lab(min + x2 * span2).length)) : 0;
-    const room = `--L:${widest ? Math.ceil(widest * 6.5) + 12 : 10}px; --R:${tf === void 0 ? 10 : 19}px`;
-    return b`<div class="scale ${c2.interactive ? "interactive" : ""}" style=${room}
+    const nums = widest ? Math.ceil(widest * 6.5) + 12 : 10;
+    const ptr = tf === void 0 ? barrel ? 14 : 10 : 19;
+    const room = `--L:${flip ? ptr : nums}px; --R:${flip ? nums : ptr}px`;
+    return b`<div class="scale ${c2.interactive ? "interactive" : ""} ${flip ? "flip" : ""}" style=${room}
       @pointerdown=${(e2) => this.onDown(e2, i2, t2)} @pointermove=${(e2) => this.onMove(e2, i2, t2)}
       @pointerup=${() => this.onUp(t2)} @pointercancel=${this.onCancel}>
+      ${barrel ? b`<div class="slot"></div>` : A}
+      ${fill}
       <div class="axis"></div>
       ${ticks.map((x2) => b`<div class="tick ${isMajor(x2) ? "major" : ""}" style="${at2(x2)}"></div>`)}
       ${c2.labels ? ticks.filter(isMajor).map((x2) => b`<span class="lab" style="${at2(x2)}">${this.lab(min + x2 * span2)}</span>`) : A}
@@ -3147,15 +3178,18 @@ let RamsRuler = class extends Piece {
     if (!c2) return A;
     const vertical2 = c2.orientation === "vertical";
     const frame = c2.frame ?? "none";
-    const cls = [vertical2 ? "v" : "h", frame !== "none" ? "framed" : "", frame === "black" ? "barrel" : "", !c2.labels ? "nolabels" : ""].filter(Boolean).join(" ");
-    const parts = this.tracks().map((t2, i2) => {
+    const black = frame === "black";
+    const cls = [vertical2 ? "v" : "h", frame !== "none" && !black ? "framed" : "", black ? "barrel" : "", !c2.labels ? "nolabels" : ""].filter(Boolean).join(" ");
+    const tracks = this.tracks();
+    const parts = tracks.map((t2, i2) => {
       var _a3, _b, _c, _d;
+      const flip = this.flipped(i2, tracks.length);
       const value = ((_a3 = this.drag) == null ? void 0 : _a3.i) === i2 ? this.drag.v : t2.entity ? readNumber(this.hass, t2.entity, t2.attribute) : t2.value;
       const head = ((_b = t2.name) == null ? void 0 : _b.trim()) || t2.unit || "";
       const text = value === void 0 ? A : b`${value > 0 && c2.centre ? "+" : ""}${shownNumber(this.hass, t2.entity, t2.attribute, value, ((_c = this.drag) == null ? void 0 : _c.i) === i2)}${t2.unit && ((_d = t2.name) == null ? void 0 : _d.trim()) ? b`<span class="unit">${t2.unit}</span>` : A}`;
-      const scale = this.scale(t2, i2, value);
+      const scale = this.scale(t2, i2, value, flip);
       if (vertical2) return b`<div class="col"><div class="hd">${head}</div>${scale}${c2.number ? b`<div class="hd rd">${text}</div>` : A}</div>`;
-      return b`<div class="hd">${head}${c2.number ? b`<span class="rd">${text}</span>` : A}</div>${scale}`;
+      return b`<div class="hd ${flip ? "flip" : ""}">${head}${c2.number ? b`<span class="rd">${text}</span>` : A}</div>${scale}`;
     });
     const title = ((_a2 = c2.title) == null ? void 0 : _a2.trim()) ?? "";
     const L2 = this.cell;
@@ -3164,7 +3198,7 @@ let RamsRuler = class extends Piece {
     return b`<div class="cell">
       ${title ? b`<span class="probe">${title}</span>` : A}
       ${title && (L2 == null ? void 0 : L2.text) ? b`<span class="outer ${L2.text.align}" style=${box(L2.text)}>${title}</span>` : A}
-      <div class="obj" style=${objStyle}><div class="wrap ${cls}">${parts}</div></div>
+      <div class="obj" style=${objStyle}><div class="frm ${black ? "black" : ""} ${vertical2 ? "fv" : ""}"><div class="wrap ${cls}">${parts}</div></div></div>
     </div>`;
   }
 };
@@ -3178,6 +3212,10 @@ RamsRuler.styles = [
       .outer.left { text-align: left; } .outer.right { text-align: right; } .outer.center { text-align: center; }
       .probe { position: absolute; visibility: hidden; white-space: nowrap; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
 
+      /* Display: black is drawn here, round the gauge only, so the title and numbers outside it stay on the plate. The margin is the same on all four sides. */
+      .frm { box-sizing: border-box; }
+      .frm.fv { height: 100%; }
+      .frm.black { padding: 4px; background: var(--_led-bg); border: var(--_border); border-radius: var(--_radius); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 255, 0.35); }
       /* the whole gauge: every scale in the one frame. A framed gauge keeps some room inside it. */
       .wrap { box-sizing: border-box; padding: 0 2px; }
       .wrap.framed { padding: 8px; }
@@ -3186,16 +3224,15 @@ RamsRuler.styles = [
       .wrap.barrel {
         --bd: 90deg; --bp: 180deg;
         --_ink: #14110d; --_muted: #14110d; text-shadow: none;
-        border: 4px solid transparent; background-clip: padding-box; border-radius: 0; padding: 8px 12px;
+        border-radius: 0; padding: 8px 12px;
         background:
           var(--_barrel-glow),
           linear-gradient(var(--bp), rgba(0, 0, 0, 0.22), transparent 8%, transparent 92%, rgba(0, 0, 0, 0.22)),
-          linear-gradient(var(--bd), transparent 18%, rgba(255, 255, 255, 0.28) 26%, transparent 36%),
+          linear-gradient(var(--bd), transparent 18%, rgba(255, 255, 255, var(--_barrel-gloss)) 26%, transparent 36%),
           linear-gradient(var(--_barrel-shade), var(--_barrel-shade)),
           linear-gradient(var(--bd), #a09e95 0%, #bcb9af 8%, #d3d0c6 22%, #e6e3da 30%, #d2cfc5 40%, #c4c1b7 56%, #b6b3a9 76%, #a3a198 92%, #8f8d86 100%);
       }
       .wrap.barrel.v { --bd: 180deg; --bp: 90deg; }
-      .barrel .pointer { box-shadow: 0 0 max(var(--_glow), 4px) 1px color-mix(in srgb, var(--_red) 70%, transparent); }
 
       .scale { position: relative; touch-action: none; }
       .scale.interactive { cursor: pointer; }
@@ -3236,6 +3273,33 @@ RamsRuler.styles = [
       .v .pointer { left: calc(var(--L) - 7px); width: 15px; height: 3.6px; margin-bottom: -1.8px; }
       .v .bar { left: var(--L); width: 4px; transform: translateX(-50%); }
       .v .sp { left: calc(var(--L) + 11px); margin-bottom: -4px; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-right: 6px solid var(--_ink); }
+      .v .flip .tick { transform: translate(0, 50%); }
+      .v .flip .lab { right: auto; left: calc(var(--L) + 12px); }
+      .v .flip .pointer { left: calc(var(--L) - 8px); }
+      .v .flip .sp { left: calc(var(--L) - 17px); border-right: 0; border-left: 6px solid var(--_ink); }
+      .h .flip .axis { top: auto; bottom: 10px; }
+      .h .flip .tick { top: auto; bottom: 10px; }
+      .h .flip .lab { top: auto; bottom: 22px; }
+      .h .flip .pointer { top: auto; bottom: 3px; }
+      .h .flip .sp { top: auto; bottom: -4px; border-top: 0; border-bottom: 6px solid var(--_ink); }
+      .h .hd.flip { padding-top: calc(var(--sh) - 17px); }
+      .h .scale.flip { margin: 0 12px 4px; }
+      /* the barrel: the pointer runs in a black slot beside the ticks; the red line fills it from zero to the value */
+      .slot { position: absolute; background: #0d0c0a; box-shadow: inset 0 1px 2px #000, 0 1px 0 rgba(255, 255, 255, 0.35); }
+      .v .slot { left: calc(var(--L) + 1px); width: 11px; top: 0; bottom: 0; }
+      .v .flip .slot { left: calc(var(--L) - 12px); }
+      .v.barrel .pointer { left: calc(var(--L) + 3px); width: 8px; }
+      .v.barrel .flip .pointer { left: calc(var(--L) - 11px); }
+      .h .slot { left: 0; right: 0; top: 0; height: 9px; }
+      .h .flip .slot { top: auto; bottom: 0; }
+      /* from zero to the value, a darker red line in the slot, leading to the marker */
+      .fill { position: absolute; background: color-mix(in srgb, var(--_red) 62%, #000); }
+      .v .fill { left: calc(var(--L) + 5px); width: 3px; }
+      .v .flip .fill { left: calc(var(--L) - 8px); }
+      .h .fill { top: 3px; height: 3px; }
+      .h .flip .fill { top: auto; bottom: 3px; }
+      .h.barrel .pointer { top: 1px; height: 8px; }
+      .h.barrel .flip .pointer { top: auto; bottom: 1px; }
     `
 ];
 __decorateClass$6([
@@ -4126,6 +4190,7 @@ let RamsDial = class extends Piece {
         { name: "setpoint", selector: { entity: {} } },
         num$1("setpoint_value", void 0, void 0, { step: "any" }),
         { name: "interactive", selector: { boolean: {} } },
+        { name: "reverse", selector: { boolean: {} } },
         {
           type: "grid",
           name: "",
@@ -4185,8 +4250,9 @@ let RamsDial = class extends Piece {
     return [start, Math.min(start + 360, Math.max(start + 1, end))];
   }
   at(f2, r2) {
+    var _a2;
     const [a0, a1] = this.angles();
-    return at(a0 + f2 * (a1 - a0), r2);
+    return at(a0 + (((_a2 = this.config) == null ? void 0 : _a2.reverse) ? 1 - f2 : f2) * (a1 - a0), r2);
   }
   text() {
     var _a2, _b;
@@ -4252,6 +4318,7 @@ let RamsDial = class extends Piece {
     return lo;
   }
   fromPointer(e2) {
+    var _a2;
     const rect = e2.currentTarget.getBoundingClientRect();
     const px = e2.clientX - rect.left + this.origin[0];
     const py = e2.clientY - rect.top + this.origin[1];
@@ -4261,7 +4328,8 @@ let RamsDial = class extends Piece {
     while (a2 >= a0 + 360) a2 -= 360;
     if (a2 > a1) a2 = a2 - a1 < a0 + 360 - a2 ? a1 : a0;
     const r2 = this.range();
-    return clamp(r2.min + (a2 - a0) / (a1 - a0) * (r2.max - r2.min), r2);
+    const g2 = (a2 - a0) / (a1 - a0);
+    return clamp(r2.min + (((_a2 = this.config) == null ? void 0 : _a2.reverse) ? 1 - g2 : g2) * (r2.max - r2.min), r2);
   }
   /** The scale, in a room of w x h pixels (the number's line already taken off). */
   scale(w2, h2, value, numberText) {
@@ -4297,7 +4365,8 @@ let RamsDial = class extends Piece {
     const f2 = value === void 0 ? void 0 : Math.min(1, Math.max(0, frac(value)));
     const sp = c2.setpoint ? readNumber(this.hass, c2.setpoint) : c2.setpoint_value;
     const pointer = (v2) => {
-      const a2 = a0 + Math.min(1, Math.max(0, frac(v2))) * (a1 - a0);
+      const g2 = Math.min(1, Math.max(0, frac(v2)));
+      const a2 = a0 + (c2.reverse ? 1 - g2 : g2) * (a1 - a0);
       const t2 = [Math.cos(rad(a2)), Math.sin(rad(a2))];
       const [ax, ay] = at(a2, r2 + 1), [bx, by] = at(a2, r2 + POINTER);
       return w$1`<polygon class="pointer" points="${ax},${ay} ${bx + t2[0] * 4.5},${by + t2[1] * 4.5} ${bx - t2[0] * 4.5},${by - t2[1] * 4.5}" />`;
@@ -4312,7 +4381,7 @@ let RamsDial = class extends Piece {
         ${majors.map((t2) => tick(t2, MAJOR, "major"))}
         ${f2 === void 0 ? A : w$1`<line class="mark" x1=${m1x} y1=${m1y} x2=${m2x} y2=${m2y} />`}
         ${sp === void 0 ? A : pointer(sp)}
-        ${endLabel(a0, min)}${endLabel(a1, max)}
+        ${endLabel(a0, c2.reverse ? max : min)}${endLabel(a1, c2.reverse ? min : max)}
         ${numberText === void 0 ? A : this.centreNumber(r2, numberText)}
         ${this.inside() && this.text() ? w$1`<text class="lab" x=${(sx + ex) / 2} y=${top - 10}>${this.text()}</text>` : A}`}
       </svg>`
@@ -4431,7 +4500,7 @@ __decorateClass([
 RamsDial = __decorateClass([
   t("rams-dial")
 ], RamsDial);
-console.info(`%c RAMS CARDS %c built ${"2026-12-03 13:06 UTC"}`, "background:#261201;color:#fff", "");
+console.info(`%c RAMS CARDS %c built ${"2026-12-03 13:53 UTC"}`, "background:#261201;color:#fff", "");
 const w = window;
 w.customCards = w.customCards ?? [];
 w.customCards.push(

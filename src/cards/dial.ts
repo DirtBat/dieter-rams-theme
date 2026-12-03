@@ -42,6 +42,8 @@ export interface DialConfig extends PieceConfig {
   end_angle?: number;
   /** Tap or drag on the scale sets the value on the entity. */
   interactive?: boolean;
+  /** The scale runs the other way round: the lowest value at the last angle, the highest at the first. */
+  reverse?: boolean;
 }
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
@@ -136,6 +138,7 @@ export class RamsDial extends Piece<DialConfig> {
         { name: "setpoint", selector: { entity: {} } },
         num("setpoint_value", undefined, undefined, { step: "any" }),
         { name: "interactive", selector: { boolean: {} } },
+        { name: "reverse", selector: { boolean: {} } },
         {
           type: "grid",
           name: "",
@@ -200,7 +203,7 @@ export class RamsDial extends Piece<DialConfig> {
 
   private at(f: number, r: number): [number, number] {
     const [a0, a1] = this.angles();
-    return at(a0 + f * (a1 - a0), r);
+    return at(a0 + (this.config?.reverse ? 1 - f : f) * (a1 - a0), r);
   }
 
   private text(): string {
@@ -279,7 +282,8 @@ export class RamsDial extends Piece<DialConfig> {
     while (a >= a0 + 360) a -= 360;
     if (a > a1) a = a - a1 < a0 + 360 - a ? a1 : a0; // in the gap: nearer end
     const r = this.range();
-    return clamp(r.min + ((a - a0) / (a1 - a0)) * (r.max - r.min), r);
+    const g = (a - a0) / (a1 - a0);
+    return clamp(r.min + (this.config?.reverse ? 1 - g : g) * (r.max - r.min), r);
   }
 
   private onDown = (e: PointerEvent) => {
@@ -333,7 +337,8 @@ export class RamsDial extends Piece<DialConfig> {
     const f = value === undefined ? undefined : Math.min(1, Math.max(0, frac(value)));
     const sp = c.setpoint ? readNumber(this.hass, c.setpoint) : c.setpoint_value;
     const pointer = (v: number) => {
-      const a = a0 + Math.min(1, Math.max(0, frac(v))) * (a1 - a0);
+      const g = Math.min(1, Math.max(0, frac(v)));
+      const a = a0 + (c.reverse ? 1 - g : g) * (a1 - a0);
       const t: [number, number] = [Math.cos(rad(a)), Math.sin(rad(a))];
       const [ax, ay] = at(a, r + 1), [bx, by] = at(a, r + POINTER);
       return svg`<polygon class="pointer" points="${ax},${ay} ${bx + t[0] * 4.5},${by + t[1] * 4.5} ${bx - t[0] * 4.5},${by - t[1] * 4.5}" />`;
@@ -348,7 +353,7 @@ export class RamsDial extends Piece<DialConfig> {
         ${majors.map((t) => tick(t, MAJOR, "major"))}
         ${f === undefined ? nothing : svg`<line class="mark" x1=${m1x} y1=${m1y} x2=${m2x} y2=${m2y} />`}
         ${sp === undefined ? nothing : pointer(sp)}
-        ${endLabel(a0, min)}${endLabel(a1, max)}
+        ${endLabel(a0, c.reverse ? max : min)}${endLabel(a1, c.reverse ? min : max)}
         ${numberText === undefined ? nothing : this.centreNumber(r, numberText)}
         ${this.inside() && this.text() ? svg`<text class="lab" x=${(sx + ex) / 2} y=${top - 10}>${this.text()}</text>` : nothing}`}
       </svg>`,
