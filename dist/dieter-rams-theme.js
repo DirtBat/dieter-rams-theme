@@ -4425,14 +4425,14 @@ __decorateClass([
 RamsDial = __decorateClass([
   t("rams-dial")
 ], RamsDial);
-console.info(`%c RAMS CARDS %c built ${"2026-12-03 10:40 UTC"}`, "background:#261201;color:#fff", "");
+console.info(`%c RAMS CARDS %c built ${"2026-12-03 10:42 UTC"}`, "background:#261201;color:#fff", "");
 const w = window;
 w.customCards = w.customCards ?? [];
 w.customCards.push(
   { type: "rams-panel", name: "Dieter Rams Panel", description: "Container: a plate with pieces on an N-column grid", preview: true },
   { type: "rams-display", name: "Dieter Rams Display", description: "Text block: one or two lines, optional frame", preview: true },
   { type: "rams-label", name: "Dieter Rams Label", description: "Heading for a group of pieces: half a row high, optional hairline", preview: true },
-  { type: "rams-ruler", name: "Dieter Rams Ruler", description: "Scale with pointer or centre bar; optional touch to set", preview: true },
+  { type: "rams-ruler", name: "Dieter Rams Ruler", description: "One or more scales with pointer or centre bar, each with its own range and setpoint; optional touch to set", preview: true },
   { type: "rams-artwork", name: "Dieter Rams Artwork", description: "Picture with playing LED and optional media keys", preview: true },
   { type: "rams-clock", name: "Dieter Rams Clock", description: "Analogue or digital clock", preview: true },
   { type: "rams-list", name: "Dieter Rams List", description: "List of entities with state and optional keys", preview: true },
