@@ -3128,7 +3128,9 @@ let RamsRuler = class extends Piece {
     const vertical2 = c2.orientation === "vertical";
     const at2 = (x2) => `${vertical2 ? "bottom" : "left"}:${x2 * 100}%`;
     const bar = f2 === void 0 || !c2.centre ? A : b`<div class="bar" style="${at2(Math.min(f2, 0.5))};${vertical2 ? "height" : "width"}:${Math.abs(f2 - 0.5) * 100}%"></div>`;
-    return b`<div class="scale ${c2.interactive ? "interactive" : ""}"
+    const widest = c2.labels ? Math.max(0, ...ticks.filter(isMajor).map((x2) => this.lab(min + x2 * span2).length)) : 0;
+    const room = `--L:${widest ? Math.ceil(widest * 6.5) + 12 : 10}px; --R:${tf === void 0 ? 10 : 19}px`;
+    return b`<div class="scale ${c2.interactive ? "interactive" : ""}" style=${room}
       @pointerdown=${(e2) => this.onDown(e2, i2, t2)} @pointermove=${(e2) => this.onMove(e2, i2, t2)}
       @pointerup=${() => this.onUp(t2)} @pointercancel=${this.onCancel}>
       <div class="axis"></div>
@@ -3221,19 +3223,19 @@ RamsRuler.styles = [
       .h .sp { top: -4px; margin-left: -4px; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 6px solid var(--_ink); }
 
       /* vertical: a column for each scale, lowest value at the bottom, the numbers left of the thick ticks */
-      .wrap.v { display: flex; justify-content: center; align-items: stretch; gap: 6px; height: 100%; }
-      /* a column is as wide as its widest text (name or reading) and never narrower than its scale. The scale is placed so that its numbers, axis and pointer together are centred under the text, not the axis alone. */
-      .v .col { display: flex; flex-direction: column; align-items: center; min-width: 68px; min-height: 0; }
+      .wrap.v { display: flex; justify-content: center; align-items: stretch; gap: 10px; height: 100%; }
+      /* a column is as wide as its widest text (name or reading) and never narrower than its scale. The scale is only as wide as its numbers, axis, pointer and (if there is one) setpoint triangle, and that whole width is centred under the text. */
+      .v .col { display: flex; flex-direction: column; align-items: center; min-height: 0; }
       .v .hd { height: 14px; max-width: 100%; text-align: center; overflow: hidden; text-overflow: ellipsis; }
       .v .hd.rd { margin-top: 4px; }
-      .v .scale { flex: 1; width: 68px; min-height: 40px; margin: 12px 0 8px; }
-      .v .axis { left: 42px; top: 0; bottom: 0; width: 1.2px; }
-      .v .tick { left: 42px; width: 5px; height: 1px; transform: translate(-100%, 50%); }
+      .v .scale { flex: 1; width: calc(var(--L) + var(--R)); min-height: 40px; margin: 12px 0 8px; }
+      .v .axis { left: var(--L); top: 0; bottom: 0; width: 1.2px; }
+      .v .tick { left: var(--L); width: 5px; height: 1px; transform: translate(-100%, 50%); }
       .v .tick.major { width: 9px; }
-      .v .lab { right: 38px; transform: translateY(50%); }
-      .v .pointer { left: 35px; width: 15px; height: 3.6px; margin-bottom: -1.8px; }
-      .v .bar { left: 42px; width: 4px; transform: translateX(-50%); }
-      .v .sp { left: 53px; margin-bottom: -4px; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-right: 6px solid var(--_ink); }
+      .v .lab { right: calc(var(--R) + 12px); transform: translateY(50%); }
+      .v .pointer { left: calc(var(--L) - 7px); width: 15px; height: 3.6px; margin-bottom: -1.8px; }
+      .v .bar { left: var(--L); width: 4px; transform: translateX(-50%); }
+      .v .sp { left: calc(var(--L) + 11px); margin-bottom: -4px; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-right: 6px solid var(--_ink); }
     `
 ];
 __decorateClass$6([
@@ -4429,7 +4431,7 @@ __decorateClass([
 RamsDial = __decorateClass([
   t("rams-dial")
 ], RamsDial);
-console.info(`%c RAMS CARDS %c built ${"2026-12-03 12:50 UTC"}`, "background:#261201;color:#fff", "");
+console.info(`%c RAMS CARDS %c built ${"2026-12-03 13:06 UTC"}`, "background:#261201;color:#fff", "");
 const w = window;
 w.customCards = w.customCards ?? [];
 w.customCards.push(
