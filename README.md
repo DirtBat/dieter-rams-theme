@@ -3,6 +3,8 @@
 Home Assistant cards in a Braun / Dieter Rams-inspired design language, written from scratch (TypeScript + Lit, one built file `dist/dieter-rams-theme.js`).
 Everything is editable in the HA visual editor. Status: in use. The editors and the card picker are tested in the lab harness; behaviour in a real Home Assistant instance is checked by hand after each release.
 
+![All the cards and frames](docs/overview.svg)
+
 ## The idea: lego
 - **`rams-panel`**: container. Draws the plate, has N columns, holds any pieces (and nested panels). Pieces are added, moved and configured in the visual editor.
 - **Pieces**: small cards that take `columns` and `rows` on the panel grid (rows count in half steps).
