@@ -63,5 +63,5 @@ Dieter Rams:
       rams-lcd-bg: "radial-gradient(ellipse 16% 70% at 12.5% -12%, rgba(236, 248, 205, 0.42), rgba(236, 248, 205, 0) 72%), radial-gradient(ellipse 16% 70% at 37.5% -12%, rgba(236, 248, 205, 0.42), rgba(236, 248, 205, 0) 72%), radial-gradient(ellipse 16% 70% at 62.5% -12%, rgba(236, 248, 205, 0.42), rgba(236, 248, 205, 0) 72%), radial-gradient(ellipse 16% 70% at 87.5% -12%, rgba(236, 248, 205, 0.42), rgba(236, 248, 205, 0) 72%), linear-gradient(180deg, #98a090 0%, #8b9385 55%, #7d8578 100%)"
       rams-lcd-ink: "#12160f"
       # The barrel of the black display, lit from above by the same four LEDs, in a light tone
-      rams-barrel-shade: "rgba(0, 0, 0, 0.32)"   # the barrel's metal is darker at night
+      rams-barrel-shade: "rgba(0, 0, 0, 0.4)"   # the barrel's metal is darker at night
       rams-barrel-glow: "radial-gradient(ellipse 16% 70% at 12.5% -12%, rgba(236, 248, 205, 0.5), rgba(198, 230, 60, 0) 72%), radial-gradient(ellipse 16% 70% at 37.5% -12%, rgba(236, 248, 205, 0.5), rgba(198, 230, 60, 0) 72%), radial-gradient(ellipse 16% 70% at 62.5% -12%, rgba(236, 248, 205, 0.5), rgba(198, 230, 60, 0) 72%), radial-gradient(ellipse 16% 70% at 87.5% -12%, rgba(236, 248, 205, 0.5), rgba(198, 230, 60, 0) 72%)"

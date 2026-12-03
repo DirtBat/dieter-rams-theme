@@ -48,8 +48,8 @@ export const tokens = css`
     /* the black display: a black field with yellow-green lights, like a vintage radio tuner */
     --_led-bg: var(--rams-led-bg, linear-gradient(180deg, #0a0b08 0%, #12140e 100%));
     --_led-ink: var(--rams-led-ink, #c6e63c);
-    /* the light over a barrel (the gauge on a black display): four LEDs above it, in the display's own colour, like the LCD's backlight */
-    --_barrel-glow: var(--rams-barrel-glow, radial-gradient(ellipse 16% 70% at 12.5% -12%, rgba(255, 255, 220, 0.16), rgba(198, 230, 60, 0) 72%), radial-gradient(ellipse 16% 70% at 37.5% -12%, rgba(255, 255, 220, 0.16), rgba(198, 230, 60, 0) 72%), radial-gradient(ellipse 16% 70% at 62.5% -12%, rgba(255, 255, 220, 0.16), rgba(198, 230, 60, 0) 72%), radial-gradient(ellipse 16% 70% at 87.5% -12%, rgba(255, 255, 220, 0.16), rgba(198, 230, 60, 0) 72%));
+    /* the light over a barrel (the gauge on a black display): none by day; by night four LEDs above it, like the LCD's backlight (set in the theme) */
+    --_barrel-glow: var(--rams-barrel-glow, linear-gradient(transparent, transparent));
     --_barrel-shade: var(--rams-barrel-shade, transparent);
     font-family: var(--rams-font, "Helvetica Neue", Helvetica, Arial, sans-serif);
     color: var(--_ink);

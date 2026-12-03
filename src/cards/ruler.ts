@@ -90,13 +90,13 @@ export class RamsRuler extends Piece<RulerConfig> {
       .wrap.barrel {
         --bd: 90deg; --bp: 180deg;
         --_ink: #14110d; --_muted: #14110d; text-shadow: none;
-        border: 4px solid transparent; background-clip: padding-box; border-radius: 0; padding: 6px 8px;
+        border: 4px solid transparent; background-clip: padding-box; border-radius: 0; padding: 8px 12px;
         background:
           var(--_barrel-glow),
           linear-gradient(var(--bp), rgba(0, 0, 0, 0.22), transparent 8%, transparent 92%, rgba(0, 0, 0, 0.22)),
           linear-gradient(var(--bd), transparent 18%, rgba(255, 255, 255, 0.28) 26%, transparent 36%),
           linear-gradient(var(--_barrel-shade), var(--_barrel-shade)),
-          linear-gradient(var(--bd), #6c6a62 0%, #928f85 8%, #b2afa4 22%, #cdcabf 30%, #aeab9f 40%, #94918a 56%, #7a776e 76%, #605e56 92%, #4b4a44 100%);
+          linear-gradient(var(--bd), #a09e95 0%, #bcb9af 8%, #d3d0c6 22%, #e6e3da 30%, #d2cfc5 40%, #c4c1b7 56%, #b6b3a9 76%, #a3a198 92%, #8f8d86 100%);
       }
       .wrap.barrel.v { --bd: 180deg; --bp: 90deg; }
       .barrel .pointer { box-shadow: 0 0 max(var(--_glow), 4px) 1px color-mix(in srgb, var(--_red) 70%, transparent); }
@@ -128,18 +128,18 @@ export class RamsRuler extends Piece<RulerConfig> {
 
       /* vertical: a column for each scale, lowest value at the bottom, the numbers left of the thick ticks */
       .wrap.v { display: flex; justify-content: center; align-items: stretch; gap: 6px; height: 100%; }
-      /* a column is as wide as its widest text (name or reading) and never narrower than its scale; the scale stays centred under the text */
+      /* a column is as wide as its widest text (name or reading) and never narrower than its scale. The scale is placed so that its numbers, axis and pointer together are centred under the text, not the axis alone. */
       .v .col { display: flex; flex-direction: column; align-items: center; min-width: 68px; min-height: 0; }
       .v .hd { height: 14px; max-width: 100%; text-align: center; overflow: hidden; text-overflow: ellipsis; }
       .v .hd.rd { margin-top: 4px; }
       .v .scale { flex: 1; width: 68px; min-height: 40px; margin: 12px 0 8px; }
-      .v .axis { left: 34px; top: 0; bottom: 0; width: 1.2px; }
-      .v .tick { left: 34px; width: 5px; height: 1px; transform: translate(-100%, 50%); }
+      .v .axis { left: 42px; top: 0; bottom: 0; width: 1.2px; }
+      .v .tick { left: 42px; width: 5px; height: 1px; transform: translate(-100%, 50%); }
       .v .tick.major { width: 9px; }
-      .v .lab { right: 46px; transform: translateY(50%); }
-      .v .pointer { left: 27px; width: 15px; height: 3.6px; margin-bottom: -1.8px; }
-      .v .bar { left: 34px; width: 4px; transform: translateX(-50%); }
-      .v .sp { left: 45px; margin-bottom: -4px; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-right: 6px solid var(--_ink); }
+      .v .lab { right: 38px; transform: translateY(50%); }
+      .v .pointer { left: 35px; width: 15px; height: 3.6px; margin-bottom: -1.8px; }
+      .v .bar { left: 42px; width: 4px; transform: translateX(-50%); }
+      .v .sp { left: 53px; margin-bottom: -4px; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-right: 6px solid var(--_ink); }
     `,
   ];
 
